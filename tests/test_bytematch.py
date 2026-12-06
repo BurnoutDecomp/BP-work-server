@@ -153,10 +153,26 @@ def test_map_snapshot_groups_like_the_progress_map(tmp_path):
                               "bytes": 216, "exact_bytes": 40, "matched_bytes": 104}
     a_unit = units["GameSource/World/A.cpp"]
     assert (a_unit["exact_funcs"], a_unit["nonmatching_funcs"], a_unit["missing_funcs"]) == (1, 1, 0)
+    # how alike by size, as the summary counts it: exact whole, not matching by its score
+    assert a_unit["fuzzy_bytes"] == 40 + 80 * 62.5 / 100
+    assert units["vendor:crt"]["fuzzy_bytes"] == 0
     assert store.bytematch_map()["units"][0]["functions"] is None
     store.import_workflow(_workflow(tmp_path, "w2", _summary(commit="bbbb" * 10, exact_g=True)))
     assert {u["id"]: u for u in store.bytematch_map()["units"]}["GameSource/World/A.cpp"]["status"] == "matched"
     assert store.bytematch_functions(tu="class:BrnGui::B")["items"][0]["name"] == "BrnGui::B::Draw"
+
+
+def test_the_unassigned_bucket_lists_its_functions(tmp_path):
+    summary = _summary()
+    # a named function the ledger files under no TU, beside the unnamed one
+    summary["functions"].append(["82400000", "Orphan::Fn", 16, "nonmatching", 50.0, -1, 0, 0, -1])
+    store = _store(tmp_path)
+    store.import_workflow(_workflow(tmp_path, "w1", summary))
+    units = {u["id"]: u for u in store.bytematch_map()["units"]}
+
+    assert units["unassigned"]["function_count"] == 1
+    listed = store.bytematch_functions(tu="unassigned")
+    assert [f["name"] for f in listed["items"]] == ["Orphan::Fn"] and listed["total"] == 1
 
 
 def test_map_route_is_gzipped(tmp_path, monkeypatch):

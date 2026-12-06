@@ -259,6 +259,79 @@ def test_the_byte_match_list_is_written_in():
     assert '<button id="bmPagePrev" class="b5-page-button" type="button" disabled>' in page
 
 
+X360_MAP = {"units": [
+    {"id": "GameSource/World/A.cpp", "bytes": 3000, "matched_bytes": 1000, "exact_bytes": 1000, "fuzzy_bytes": 2200.5,
+     "function_count": 3, "recorded_funcs": 1, "exact_funcs": 1, "sdk_funcs": 0, "unidentified": False},
+    {"id": "GameSource/Unity/../Gui/<B>.cpp", "bytes": 1024, "matched_bytes": 0, "exact_bytes": 0, "fuzzy_bytes": 512.3,
+     "function_count": 2, "recorded_funcs": 0, "exact_funcs": 0, "sdk_funcs": 0, "unidentified": False},
+    {"id": "class:Brn'Thing", "bytes": 500, "matched_bytes": 500, "exact_bytes": 200, "fuzzy_bytes": 200.0,
+     "function_count": 2, "recorded_funcs": 2, "exact_funcs": 1, "sdk_funcs": 1, "unidentified": False},
+    {"id": "SDKs/zlib/inflate.c", "bytes": 500, "matched_bytes": 0, "exact_bytes": 0, "fuzzy_bytes": 0.0,
+     "function_count": 1, "recorded_funcs": 0, "exact_funcs": 0, "sdk_funcs": 0, "unidentified": False},
+    {"id": "vendor:crt", "bytes": 6000, "matched_bytes": 6000, "exact_bytes": 0, "fuzzy_bytes": 0.0,
+     "function_count": 10, "recorded_funcs": 10, "exact_funcs": 0, "sdk_funcs": 10, "unidentified": False},
+    {"id": "unidentified:BURNOUT_X360_ARTIST.XEX", "bytes": 4096, "matched_bytes": 0, "exact_bytes": 0,
+     "fuzzy_bytes": 0.0, "function_count": 7, "recorded_funcs": 0, "unidentified": True},
+]}
+
+
+def test_the_x360_tree_is_written_in():
+    page = fill_page(template(), {"bytematch_map": X360_MAP}, NOW)
+
+    rows = page.split('id="x360TreeRows"')[1].split("</div></div></div>")[0]
+    # the whole program open, the Tab stop on it; the unnamed bucket left out
+    assert ('<div class="bm-tree-row" role="row" aria-level="1" aria-expanded="true" data-id="root" tabindex="0" '
+            'title="Whole program · 13 of 18 functions match (2 exact, 11 XDK library) · 7.3 KB of 10.8 KB of code '
+            'matches (1.2 KB exact, 6.2 KB XDK library) · 83.6% alike, counting fuzzy matches">') in rows
+    assert '<span class="bm-tree-pct">68.0%</span>' in rows
+    assert "unidentified" not in rows
+    # its top level by size, a tie by name, every row closed
+    order = [rows.index(f'data-id="{key}"') for key in (
+        "tu:vendor:crt", "dir:[&quot;GameSource&quot;]", "dir:[&quot;Classes&quot;]", "dir:[&quot;SDKs&quot;]")]
+    assert order == sorted(order)
+    assert rows.count('aria-expanded="false"') == 4
+    assert ('<span class="twist" aria-hidden="true">▶</span><span class="icon" aria-hidden="true">📄</span>'
+            '<span class="name">vendor:crt</span>') in rows
+    assert ('<i class="bm-tree-exact" style="width: 0.00%;"></i><i class="bm-tree-sdk" style="width: 100.00%;"></i>'
+            '<i class="bm-tree-alike" style="width: 0.00%;"></i>') in rows
+    assert '<span class="bm-tree-cell bm-tree-num bm-tree-funcs" role="gridcell">13 / 18</span>' in rows
+    assert ('<span id="x360TreeNote">The 7 unnamed functions of the console image (4.0 KB) are left out, as on the '
+            "map: nothing can be paired with them yet.</span>") in page
+    assert '<span id="x360MapCount" class="b5-ribbon b5-ribbon--gold">5 translation units</span>' in page
+    # the tree stays behind its tab until app.js shows it
+    assert '<div id="x360Tree" class="bm-tree" hidden>' in page
+
+
+def test_the_x360_tree_groups_as_the_map_does():
+    tree = page_service.build_x360_tree(X360_MAP)
+    folders = {node["name"]: node for node in tree["children"]}
+
+    assert [node["name"] for node in folders["GameSource"]["children"]] == ["World", "Gui"]
+    assert folders["GameSource"]["children"][1]["children"][0]["name"] == "<B>.cpp"
+    assert folders["Classes"]["children"][0]["name"] == "Brn'Thing"
+    assert (folders["GameSource"]["bytes"], folders["GameSource"]["matched"], folders["GameSource"]["units"]) == (4024, 1000, 2)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the tree's script")
+def test_the_x360_tree_is_the_script_s_own_markup(tmp_path):
+    (tmp_path / "map.json").write_text(json.dumps(X360_MAP), encoding="utf-8")
+    script = tmp_path / "tree.cjs"
+    script.write_text(
+        "const { readFileSync } = require('node:fs');\n"
+        "// numbers as an English browser writes them, which is how the server writes them\n"
+        "const toLocale = Number.prototype.toLocaleString;\n"
+        "Number.prototype.toLocaleString = function (locale, options) { return toLocale.call(this, locale ?? 'en-US', options); };\n"
+        f"const tree = require({json.dumps(str(STATIC / 'x360-tree.js'))});\n"
+        "const snapshot = JSON.parse(readFileSync(process.argv[2], 'utf8'));\n"
+        "process.stdout.write(tree.firstRows(tree.buildFileTree(snapshot)));\n",
+        encoding="utf-8",
+    )
+    drawn = subprocess.run(["node", str(script), str(tmp_path / "map.json")], capture_output=True, encoding="utf-8",
+                           check=True).stdout
+
+    assert drawn == page_service.x360_tree_rows(X360_MAP)
+
+
 def test_the_latest_build_is_the_sign_app_js_draws():
     page = fill_page(template(), {"builds": BUILDS}, NOW)
 

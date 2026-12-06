@@ -4120,6 +4120,9 @@ function bmState() {
       summary: null, loadedAt: 0, wired: false, status: "", area: "", tu: "", q: "",
       offset: 0, limit: pageRows(25), total: 0, items: [], listSeq: 0,
       map: null, mapMode: "x360tus", mapSnapshot: null, mapLoadedAt: 0, mapInFlight: false,
+      // the X360 map's Map/Tree switch; the tree keeps the search it was given when a
+      // function picked in it filters the list below (treeQ)
+      view: "map", tree: null, treeQ: "",
     };
   }
   return state.bytematch;
@@ -4155,6 +4158,7 @@ function wireBytematch() {
     clearTimeout(bm.searchTimer);
     bm.searchTimer = setTimeout(() => {
       bm.q = search.value.trim();
+      bm.treeQ = bm.q;
       bm.offset = 0;
       loadBytematchList();
       loadX360Map();
@@ -4172,6 +4176,12 @@ function wireBytematch() {
     bm.mapMode = event.detail.value;
     loadX360Map();
   });
+  el("x360MapViews").addEventListener("b5:filterchange", (event) => {
+    bm.view = event.detail.value;
+    try { localStorage.setItem(X360_VIEW_KEY, bm.view); } catch (_) { /* the view lasts the visit */ }
+    syncX360View();
+    loadX360Map();
+  });
   initX360Map();
   // the history chart is drawn at its box's width
   window.addEventListener("resize", () => {
@@ -4186,6 +4196,8 @@ function bmFilter(opts = {}) {
   bm.area = opts.area ?? "";
   bm.tu = opts.tu ?? "";
   bm.q = opts.q ?? "";
+  // a function picked in the tree lists it below and leaves the tree as it was
+  if (!opts.keepTree) bm.treeQ = bm.q;
   bm.offset = 0;
   const search = el("bytematchSearch");
   if (search) search.value = bm.q;
@@ -4534,7 +4546,10 @@ function renderBytematchList() {
   el("bmPageNext").disabled = bm.offset + bm.limit >= bm.total;
 }
 
-/* The X360 treemap: the PC progress map's renderer on the byte-match states. */
+/* The X360 treemap: the PC progress map's renderer on the byte-match states. Its Tree view
+   (x360-tree.js) lists the same folders as rows, each with its share that byte-matches. */
+const X360_VIEW_KEY = "bp-x360-view-v1";
+
 function initX360Map() {
   const bm = bmState();
   if (bm.map || !window.BPProgressMap) return;
@@ -4543,6 +4558,7 @@ function initX360Map() {
       prefix: "x360",
       title: "X360 map",
       onSummary(summary, mode) {
+        if (bm.view !== "map") return;
         text("x360MapCount", `${fmtInt(summary.items)} ${mode === "x360funcs" ? "functions" : "translation units"}`);
       },
       onOpen(data) {
@@ -4551,17 +4567,76 @@ function initX360Map() {
       },
     });
   } catch (error) {
-    text("x360MapStatusText", `X360 map unavailable: ${error.message}. The function list below has the same data.`);
+    x360Status(`X360 map unavailable: ${error.message}. The function list below has the same data.`);
   }
+  try {
+    if (window.BPX360Tree) {
+      bm.tree = new BPX360Tree.TreeController({
+        chunk: pageRows(100, 25),
+        loadFunctions: (tu) => fetchJson(`/api/bytematch/functions?${new URLSearchParams({
+          tu, sort: "size", order: "desc", limit: "500" })}`, 20000),
+        onSummary(tree) {
+          if (bm.view === "tree") text("x360MapCount", `${fmtInt(tree.units)} translation units`);
+        },
+        onOpen(data) {
+          if (data.kind === "function") bmFilter({ q: data.artist || data.name, keepTree: true });
+          else if (data.tuId) bmFilter({ tu: data.tuId, q: bm.treeQ, keepTree: true });
+        },
+      });
+      PHONE.addEventListener("change", () => {
+        bm.tree.options.chunk = pageRows(100, 25);
+        bm.tree.render();
+      });
+    }
+  } catch (error) {
+    text("x360TreeStatus", `X360 tree unavailable: ${error.message}.`);
+  }
+  try {
+    if (localStorage.getItem(X360_VIEW_KEY) === "tree" && bm.tree) bm.view = "tree";
+  } catch (_) { /* the map */ }
+  syncX360View();
+}
+
+function syncX360View() {
+  const bm = bmState();
+  const tree = bm.view === "tree";
+  el("x360ProgressMap").classList.toggle("hidden", tree);
+  el("x360MapTabs").classList.toggle("hidden", tree);
+  el("x360Tree").hidden = !tree;
+  createFilterGroup(el("x360MapViews")).select(bm.view, { emit: false });
+  if (!tree) bm.map?.scheduleDraw();
+}
+
+// The loading or failure line, over both views.
+function x360Status(message) {
+  el("x360MapStatus").hidden = !message;
+  el("x360TreeStatus").hidden = !message;
+  if (message) {
+    text("x360MapStatusText", message);
+    text("x360TreeStatus", message);
+  }
+}
+
+// The tree leaves out the console image's unnamed functions, as the map's unit view does.
+function renderX360TreeNote(snapshot) {
+  const bucket = (snapshot.units || []).find((unit) => unit.unidentified);
+  text("x360TreeNote", bucket
+    ? `The ${fmtInt(bucket.function_count)} unnamed functions of the console image (${fmtBytes(bucket.bytes)}) are left out, as on the map: nothing can be paired with them yet.`
+    : "");
 }
 
 async function loadX360Map(force = false) {
   const bm = bmState();
-  if (!bm.map) return;
-  const needsFunctions = bm.mapMode === "x360funcs";
+  if (!(bm.view === "tree" ? bm.tree : bm.map)) return;
+  const needsFunctions = bm.view === "map" && bm.mapMode === "x360funcs";
   const render = () => {
-    bm.map.update(bm.mapSnapshot, bm.mapMode, { q: bm.q, status: bm.mapMode === "x360funcs" ? bm.status : "" });
-    el("x360MapStatus").hidden = true;
+    if (bm.view === "tree") {
+      bm.tree.update(bm.mapSnapshot, { q: bm.treeQ });
+      renderX360TreeNote(bm.mapSnapshot);
+    } else {
+      bm.map.update(bm.mapSnapshot, bm.mapMode, { q: bm.q, status: bm.mapMode === "x360funcs" ? bm.status : "" });
+    }
+    x360Status(null);
     el("x360ProgressMapViewport").classList.remove("is-loading");
   };
   const fresh = bm.mapSnapshot && Date.now() - bm.mapLoadedAt < 60 * 1000;
@@ -4572,22 +4647,19 @@ async function loadX360Map(force = false) {
   if (bm.mapInFlight) { bm.mapPending = true; return; }
   bm.mapInFlight = true;
   if (!bm.mapSnapshot || (needsFunctions && !bm.mapSnapshot.include_functions)) {
-    el("x360MapStatus").hidden = false;
-    text("x360MapStatusText", needsFunctions ? "Loading every function…" : "Loading translation units…");
+    x360Status(needsFunctions ? "Loading every function…" : "Loading translation units…");
     el("x360ProgressMapViewport").classList.add("is-loading");
   }
   try {
     bm.mapSnapshot = await fetchJson(`/api/bytematch/map?include_functions=${needsFunctions}`, 30000);
     bm.mapLoadedAt = Date.now();
     if (!bm.mapSnapshot.units.length) {
-      el("x360MapStatus").hidden = false;
-      text("x360MapStatusText", "No byte-match summary has been imported yet.");
+      x360Status("No byte-match summary has been imported yet.");
     } else {
       render();
     }
   } catch (error) {
-    el("x360MapStatus").hidden = false;
-    text("x360MapStatusText", `X360 map unavailable: ${error.message}. The function list below has the same data.`);
+    x360Status(`X360 map unavailable: ${error.message}. The function list below has the same data.`);
   } finally {
     bm.mapInFlight = false;
     if (bm.mapPending) { bm.mapPending = false; loadX360Map(); }

@@ -10,12 +10,13 @@ from the first paint, and nothing moves when the script arrives.
 
 Written in: the download sign, the summary rings with their legends and the licence, the
 Crash FM ticker; byte matching's ring, bars, status line, recent matches, history legend,
-areas and function list; the console gaps' filters, files and largest gaps; each work list;
-the evolution chart's series, span and legend; the repository panel; the server time and
-the link-preview description. Lists come a phone's page at a time (LIST_ROWS), which a wider
-window's script lengthens. Only drawings made to the reader's window and saved settings stay
-app.js's alone: the two maps and the two charts' lines. Times are UTC here; app.js gives
-them in the reader's own zone.
+areas and function list, and the X360 tree's whole program and top level with the map's
+count; the console gaps' filters, files and largest gaps; each work list; the evolution
+chart's series, span and legend; the repository panel; the server time and the link-preview
+description. Lists come a phone's page at a time (LIST_ROWS), which a wider window's script
+lengthens. Only drawings made to the reader's window and saved settings stay app.js's alone:
+the two maps, the two charts' lines, and the folders a reader opens in the tree. Times are
+UTC here; app.js gives them in the reader's own zone.
 
 Each function below follows the app.js function of the same name (render, setDonut,
 renderLicense, renderTicker, renderBytematchFacts, renderEvidenceList, renderGithub…), and
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import math
 import re
@@ -969,6 +971,133 @@ def render_bytematch_recent(edits: Edits, recent: list[dict], now: datetime) -> 
     edits.html("bytematchRecent", "".join(items))
 
 
+# ---------------------------------------------------------------- the X360 tree
+
+# x360-tree.js, from the X360 map's snapshot (/api/bytematch/map): the map's folders and
+# units, each with its figures summed (buildFileTree), and the rows the tree first draws
+# (firstRows): the whole program, open on its top level. tests/test_page.py runs the script
+# in Node and compares.
+TREE_FIGURES = ("bytes", "matched", "exact", "fuzzy", "functions", "matchedFuncs", "exactFuncs", "sdkFuncs", "units")
+
+
+def tree_path(unit_id: str) -> list[str]:
+    """progress-map.js buildTree(): the id's parts, with "x/../" folded away."""
+    parts: list[str] = []
+    for part in unit_id.replace("\\", "/").split("/"):
+        if not part or part == ".":
+            continue
+        if part == ".." and parts and parts[-1] != "..":
+            parts.pop()
+        else:
+            parts.append(part)
+    return parts
+
+
+def build_x360_tree(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """x360-tree.js buildFileTree(), unfiltered: progress-map.js buildTree()'s unit view
+    (the unnamed bucket left out, classes under "Classes"), each folder's figures the sum of
+    its children's, in the order they were met."""
+    root: dict[str, Any] = {"id": "root", "name": "Whole program", "kind": "directory", "children": []}
+    groups = {"[]": root}
+    for unit in snapshot.get("units") or []:
+        if unit.get("unidentified"):
+            continue
+        unit_id = str(unit.get("id"))
+        parts = tree_path(unit_id)
+        is_class = unit_id.startswith("class:")
+        path = ["Classes"] if is_class else parts[:-1]
+        parent = root
+        for index in range(len(path)):
+            key = json.dumps(path[: index + 1], separators=(",", ":"), ensure_ascii=False)
+            if key not in groups:
+                groups[key] = {"id": f"dir:{key}", "name": path[index], "kind": "directory", "children": []}
+                parent["children"].append(groups[key])
+            parent = groups[key]
+        parent["children"].append({
+            "id": f"tu:{unit_id}", "name": unit_id[6:] if is_class else (parts[-1] if parts else unit_id),
+            "kind": "unit", "tuId": unit_id,
+            "bytes": num(unit.get("bytes")), "matched": num(unit.get("matched_bytes")), "exact": num(unit.get("exact_bytes")),
+            "fuzzy": num(first_present(unit.get("fuzzy_bytes"), unit.get("exact_bytes"))),
+            "functions": num(unit.get("function_count")), "matchedFuncs": num(unit.get("recorded_funcs")),
+            "exactFuncs": num(unit.get("exact_funcs")), "sdkFuncs": num(unit.get("sdk_funcs")), "units": 1,
+        })
+
+    def total(node: dict[str, Any], depth: int) -> None:
+        node["depth"] = depth
+        if node["kind"] == "unit":
+            return
+        for key in TREE_FIGURES:
+            node[key] = 0
+        for child in node["children"]:
+            total(child, depth + 1)
+            for key in TREE_FIGURES:
+                node[key] += child[key]
+
+    total(root, 0)
+    return root
+
+
+def share(part: float, whole: float) -> float:
+    return 100 * part / whole if whole else 0
+
+
+def tree_describe(node: dict[str, Any]) -> str:
+    """x360-tree.js describe(), for a folder or a unit."""
+    sdk = node["matched"] - node["exact"]
+    label = node["tuId"] if node["kind"] == "unit" else node["name"]
+    return (f"{label} · {fmt_int(node['matchedFuncs'])} of {fmt_int(node['functions'])} functions match "
+            f"({fmt_int(node['exactFuncs'])} exact, {fmt_int(node['sdkFuncs'])} XDK library) · {fmt_bytes(node['matched'])} "
+            f"of {fmt_bytes(node['bytes'])} of code matches ({fmt_bytes(node['exact'])} exact, {fmt_bytes(sdk)} XDK library) · "
+            f"{fixed(share(node['fuzzy'] + sdk, node['bytes']))}% alike, counting fuzzy matches")
+
+
+def tree_row(node: dict[str, Any], expanded: bool = False, focus: bool = False) -> str:
+    """x360-tree.js rowMarkup(), for a folder or a unit."""
+    unit = node["kind"] == "unit"
+
+    def width(value: float) -> str:
+        return f"{fixed(clamp(value), 2)}%"
+
+    return (
+        f'<div class="bm-tree-row{" is-unit" if unit else ""}" role="row" aria-level="{node["depth"] + 1}" '
+        f'aria-expanded="{"true" if expanded else "false"}" data-id="{esc(node["id"])}" tabindex="{0 if focus else -1}" '
+        f'title="{esc(tree_describe(node))}">'
+        f'<span class="bm-tree-cell bm-tree-name" role="gridcell" style="--depth: {node["depth"]};">'
+        f'<span class="twist" aria-hidden="true">{"▼" if expanded else "▶"}</span>'
+        f'<span class="icon" aria-hidden="true">{"📄" if unit else "📁"}</span><span class="name">{esc(node["name"])}</span></span>'
+        f'<span class="bm-tree-cell bm-tree-match" role="gridcell"><span class="bm-tree-bar" aria-hidden="true">'
+        f'<i class="bm-tree-exact" style="width: {width(share(node["exact"], node["bytes"]))};"></i>'
+        f'<i class="bm-tree-sdk" style="width: {width(share(node["matched"] - node["exact"], node["bytes"]))};"></i>'
+        f'<i class="bm-tree-alike" style="width: {width(share(node["fuzzy"] - node["exact"], node["bytes"]))};"></i></span>'
+        f'<span class="bm-tree-pct">{fixed(share(node["matched"], node["bytes"]))}%</span></span>'
+        f'<span class="bm-tree-cell bm-tree-num bm-tree-matched" role="gridcell">{fmt_bytes(node["matched"])}</span>'
+        f'<span class="bm-tree-cell bm-tree-num" role="gridcell">{fmt_bytes(node["bytes"])}</span>'
+        f'<span class="bm-tree-cell bm-tree-num bm-tree-funcs" role="gridcell">'
+        f'{esc(fmt_int(node["matchedFuncs"]) + " / " + fmt_int(node["functions"]))}</span></div>'
+    )
+
+
+def x360_tree_rows(snapshot: dict[str, Any]) -> str:
+    """x360-tree.js firstRows(): the whole program, open, then its top level by size (the
+    tree's first sort; a reader's saved sort is app.js's), the name breaking ties."""
+    tree = build_x360_tree(snapshot)
+    children = sorted(tree["children"], key=lambda node: (-node["bytes"], collation_key(node["name"]), node["id"]))
+    return tree_row(tree, expanded=True, focus=True) + "".join(tree_row(node) for node in children)
+
+
+def render_x360_tree(edits: Edits, snapshot: dict[str, Any]) -> None:
+    """The tree's first rows, its note (app.js renderX360TreeNote) and the panel's count,
+    which the map's unit view and the tree both give."""
+    edits.html("x360TreeRows", x360_tree_rows(snapshot))
+    bucket = next((unit for unit in snapshot.get("units") or [] if unit.get("unidentified")), None)
+    if bucket:
+        edits.text("x360TreeNote", f"The {fmt_int(bucket.get('function_count'))} unnamed functions of the console image "
+                                   f"({fmt_bytes(bucket.get('bytes'))}) are left out, as on the map: nothing can be "
+                                   "paired with them yet.")
+    units = sum(1 for unit in snapshot.get("units") or [] if not unit.get("unidentified"))
+    edits.text("x360MapCount", f"{fmt_int(units)} translation units")
+
+
 # ---------------------------------------------------------------- console gaps
 
 EVIDENCE_AUDIT_CHIPS = [
@@ -1496,6 +1625,8 @@ def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
         render_bytematch(edits, summary, now)
     if summary is not None and data.get("bytematch_functions") is not None:
         render_bytematch_list(edits, data["bytematch_functions"], measured, repo, now)
+    if (data.get("bytematch_map") or {}).get("units"):
+        render_x360_tree(edits, data["bytematch_map"])
     if data.get("gap_files") is not None:
         render_evidence_list(edits, data["gap_files"], bool((audit.get("funcaudit") or {}).get("paired")))
     if data.get("gap_top") is not None:
@@ -1529,6 +1660,7 @@ def read_page(store: Any) -> dict[str, Any]:
         ("bytematch", store.bytematch_summary),
         ("builds", lambda: list_builds(store=store).model_dump(mode="json")),
         ("bytematch_functions", lambda: store.bytematch_functions(sort="size", order="desc", limit=LIST_ROWS, offset=0)),
+        ("bytematch_map", store.bytematch_map),
         ("gap_files", lambda: store.audit_files(gaps_only=True, sort="weight", order="desc", limit=LIST_ROWS, offset=0)),
         ("gap_top", lambda: store.audit_top("MISSING_CASE", 12)),
         ("history", lambda: store.history_points(None)["points"]),

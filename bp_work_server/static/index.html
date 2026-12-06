@@ -51,9 +51,9 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=63" />
+    <link rel="stylesheet" href="/static/app.css?v=64" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=2" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/phone.css?v=3" media="(max-width: 680px)" />
   </head>
   <body class="b5-page">
     <a class="b5-skip-link" href="#progress">Skip to progress</a>
@@ -348,11 +348,16 @@
             </div>
           </div>
           <!-- The PC progress map's renderer (progress-map.js), on the X360 byte-match states.
-               Element ids carry the x360 prefix the MapController maps them through. -->
+               Element ids carry the x360 prefix the MapController maps them through. Tree
+               shows the same folders as rows with their share that byte-matches (x360-tree.js). -->
           <section class="b5-panel b5-panel--board bm-map" aria-label="X360 map">
             <div class="b5-panel__header">
               <span class="b5-board__label"><span class="b5-dot"></span>X360 map</span>
               <div class="b5-board__tools">
+                <div class="b5-filter-group b5-filter-group--paint" id="x360MapViews" role="group" aria-label="X360 map view">
+                  <button class="b5-filter" type="button" data-b5-value="map" aria-pressed="true">Map</button>
+                  <button class="b5-filter" type="button" data-b5-value="tree" aria-pressed="false">Tree</button>
+                </div>
                 <div class="b5-filter-group b5-filter-group--paint" id="x360MapTabs" role="group" aria-label="X360 map mode">
                   <button class="b5-filter" type="button" data-x360mode="x360tus" data-b5-value="x360tus" aria-pressed="true">Translation units</button>
                   <button class="b5-filter" type="button" data-x360mode="x360funcs" data-b5-value="x360funcs" aria-pressed="false">Functions</button>
@@ -400,6 +405,34 @@
                 <span id="x360MapKeyboardHelp">Groups zoom in. Tiles list their functions below. Keyboard: arrows to select, Enter to open, Escape to go up.</span>
               </div>
               <span id="x360MapAnnouncement" class="b5-sr-only" aria-live="polite"></span>
+            </div>
+            <!-- The tree: a disk-usage tree of the map's folders. The server writes the whole
+                 program and its top level in (services/page.py x360_tree_rows). -->
+            <div id="x360Tree" class="bm-tree" hidden>
+              <p class="map-explanation">One row = one folder or translation unit of the ledger, grouped as on the map. The bar is its code by size: exact from our source, linked from an XDK library, and how alike the rest is (fuzzy match). The percentage is the share that byte-matches.</p>
+              <div class="map-legend" aria-label="X360 tree legend">
+                <span class="map-legend-item"><i class="bm-tree-sw" data-state="exact"></i><span>Exact</span></span>
+                <span class="map-legend-item"><i class="bm-tree-sw" data-state="sdk"></i><span>XDK library</span></span>
+                <span class="map-legend-item"><i class="bm-tree-sw" data-state="alike"></i><span>Alike, not matching</span></span>
+              </div>
+              <div id="x360TreeStatus" class="map-status" role="status" hidden></div>
+              <div class="bm-tree-scroll">
+                <div class="bm-tree-grid" role="treegrid" aria-label="X360 tree" aria-describedby="x360TreeKeyboardHelp">
+                  <div id="x360TreeHead" class="bm-tree-row bm-tree-head" role="row">
+                    <span class="bm-tree-cell bm-tree-name" role="columnheader" aria-sort="none"><button type="button" data-sort="name">Folder</button></span>
+                    <span class="bm-tree-cell bm-tree-match" role="columnheader" aria-sort="none"><button type="button" data-sort="match">Byte match</button></span>
+                    <span class="bm-tree-cell bm-tree-num bm-tree-matched" role="columnheader" aria-sort="none"><button type="button" data-sort="matched">Matched</button></span>
+                    <span class="bm-tree-cell bm-tree-num" role="columnheader" aria-sort="descending"><button type="button" data-sort="bytes">Size</button></span>
+                    <span class="bm-tree-cell bm-tree-num bm-tree-funcs" role="columnheader" aria-sort="none"><button type="button" data-sort="functions">Functions</button></span>
+                  </div>
+                  <div id="x360TreeRows" class="bm-tree-rows" role="rowgroup"></div>
+                </div>
+                <div id="x360TreeEmpty" class="bm-tree-empty" hidden>No results match these filters.</div>
+              </div>
+              <div class="map-footnotes">
+                <span id="x360TreeNote"></span>
+                <span id="x360TreeKeyboardHelp">Folders and units open in place; a function opens in the list below. Keyboard: arrows to move, Right to open, Left to close, Enter to open.</span>
+              </div>
             </div>
             </div>
           </section>
@@ -731,6 +764,7 @@
 
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=5" defer></script>
-    <script type="module" src="/static/app.js?v=59"></script>
+    <script src="/static/x360-tree.js?v=1" defer></script>
+    <script type="module" src="/static/app.js?v=60"></script>
   </body>
 </html>

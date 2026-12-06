@@ -65,6 +65,12 @@ FUNCTION_SORTS = {"size": "size", "score": "score", "name": "name", "artist": "a
 FILE_SORTS = ("source", "functions", "exact", "nonmatching", "bytes", "exact_bytes", "fuzzy", "measured")
 
 
+# The X360 map's two buckets that are no ledger TU: the console image's unnamed functions,
+# and the named functions the ledger files under no TU.
+UNIDENTIFIED_UNIT = "unidentified:BURNOUT_X360_ARTIST.XEX"
+UNASSIGNED_UNIT = "unassigned"
+
+
 def _revision(doc: dict[str, Any]) -> str:
     """Content identity: the summary without its own timestamp."""
     meta = {k: v for k, v in doc.get("meta", {}).items() if k != "generated_at"}
@@ -231,7 +237,10 @@ def functions(con: sqlite3.Connection, *, q: str | None = None, status: str | No
     if source:
         where.append("source = ?")
         args.append(source)
-    if tu:
+    if tu == UNASSIGNED_UNIT:
+        # the map's bucket of named functions the ledger files under no TU
+        where.append("(tu IS NULL OR tu = '') AND status != 'unnamed'")
+    elif tu:
         where.append("tu = ?")
         args.append(tu)
     if stale is not None:
@@ -269,7 +278,6 @@ def files(con: sqlite3.Connection, *, q: str | None = None, stale: str | None = 
     return {"total": len(rows), "limit": limit, "offset": offset, "items": rows[offset:offset + limit]}
 
 
-UNIDENTIFIED_UNIT = "unidentified:BURNOUT_X360_ARTIST.XEX"
 
 
 def unit_state(n: int, exact: int, compiled: int, sdk: int, unidentified: bool) -> str:
@@ -306,11 +314,11 @@ def map_snapshot(con: sqlite3.Connection, include_functions: bool = False) -> di
     except sqlite3.OperationalError:
         rows = []
     for r in rows:
-        key = r["tu"] or (UNIDENTIFIED_UNIT if r["status"] == "unnamed" else "unassigned")
+        key = r["tu"] or (UNIDENTIFIED_UNIT if r["status"] == "unnamed" else UNASSIGNED_UNIT)
         unit = units.get(key)
         if unit is None:
             unit = units[key] = {"id": key, "n": 0, "exact": 0, "compiled": 0, "sdk": 0, "missing": 0,
-                                 "bytes": 0, "exact_bytes": 0, "sdk_bytes": 0, "functions": []}
+                                 "bytes": 0, "exact_bytes": 0, "sdk_bytes": 0, "fuzzy_bytes": 0.0, "functions": []}
         unit["n"] += 1
         unit["bytes"] += int(r["size"] or 0)
         if r["status"] == "exact":
@@ -318,6 +326,8 @@ def map_snapshot(con: sqlite3.Connection, include_functions: bool = False) -> di
             unit["exact_bytes"] += int(r["size"] or 0)
         if r["status"] in ("exact", "nonmatching"):
             unit["compiled"] += 1
+            # how alike its instructions are, by size, as the summary's fuzzy_bytes counts them
+            unit["fuzzy_bytes"] += int(r["size"] or 0) * float(r["score"] or 0) / 100.0
         if r["status"] == "sdk":
             unit["sdk"] += 1
             unit["sdk_bytes"] += int(r["size"] or 0)
@@ -346,7 +356,8 @@ def map_snapshot(con: sqlite3.Connection, include_functions: bool = False) -> di
             "recorded_funcs": u["exact"] + u["sdk"], "exact_funcs": u["exact"], "sdk_funcs": u["sdk"],
             "nonmatching_funcs": u["compiled"] - u["exact"], "missing_funcs": u["missing"],
             "compiled_funcs": u["compiled"], "bytes": u["bytes"], "exact_bytes": u["exact_bytes"],
-            "matched_bytes": u["exact_bytes"] + u["sdk_bytes"], "goals": [],
+            "matched_bytes": u["exact_bytes"] + u["sdk_bytes"], "fuzzy_bytes": round(u["fuzzy_bytes"], 1),
+            "goals": [],
             "functions": u["functions"] if include_functions else None,
         })
         totals["funcs"] += u["n"]

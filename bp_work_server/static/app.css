@@ -1624,6 +1624,243 @@ main a:not([class]):hover,
   background: var(--green);
 }
 
+/* The X360 tree: the map's folders as rows, a disk-usage tree's columns. The box is the
+   map's own height, so switching views moves nothing under it. */
+.bm-tree[hidden],
+.bm-tree-empty[hidden] {
+  display: none;
+}
+
+.bm-tree-scroll {
+  height: clamp(340px, 52vh, 600px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.bm-tree-row {
+  display: grid;
+  grid-template-columns: minmax(14em, 1fr) minmax(130px, 200px) 76px 76px 112px;
+  gap: 0 16px;
+  align-items: center;
+  min-height: 27px;
+  padding-right: 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.bm-tree-rows .bm-tree-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+}
+
+.bm-tree-rows .bm-tree-row.is-note {
+  cursor: default;
+}
+
+.bm-tree-rows .bm-tree-row[data-id]:hover {
+  background: var(--surface-hover);
+}
+
+.bm-tree-row:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.bm-tree-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.bm-tree-head button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--b5-color-soft);
+  font: italic 12px/1.4 var(--font-display);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.bm-tree-head button:hover,
+.bm-tree-head [aria-sort="ascending"] button,
+.bm-tree-head [aria-sort="descending"] button {
+  color: var(--gold);
+}
+
+/* the arrow in a plain face: the display face has no triangles */
+.bm-tree-head [aria-sort="ascending"] button::after,
+.bm-tree-head [aria-sort="descending"] button::after {
+  display: inline-block;
+  margin-left: 5px;
+  font: normal 8px/1 system-ui, sans-serif;
+  vertical-align: 1px;
+}
+
+.bm-tree-head [aria-sort="ascending"] button::after {
+  content: "\25B2";
+}
+
+.bm-tree-head [aria-sort="descending"] button::after {
+  content: "\25BC";
+}
+
+.bm-tree-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: calc(10px + var(--depth, 0) * 16px);
+  font-family: var(--font-mono);
+}
+
+.bm-tree-head .bm-tree-name {
+  padding-left: 27px;
+}
+
+.bm-tree-name .twist {
+  flex-shrink: 0;
+  width: 10px;
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.bm-tree-name .icon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.bm-tree-name .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* folders bold, as the repository's tree has them; the whole program brightest */
+.bm-tree-row[aria-expanded]:not(.is-unit) .name {
+  color: var(--b5-color-soft);
+  font-weight: 600;
+}
+
+.bm-tree-row[aria-level="1"] .name {
+  color: var(--text);
+}
+
+.bm-tree-row.is-function .name {
+  color: var(--muted);
+}
+
+.bm-tree-match {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) 48px;
+  gap: 8px;
+  align-items: center;
+}
+
+.bm-tree-head .bm-tree-match {
+  display: block;
+}
+
+.bm-tree-bar {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+}
+
+.bm-tree-bar i {
+  flex: none;
+}
+
+.bm-tree-exact,
+.bm-tree-sw[data-state="exact"],
+.bm-tree-dot[data-state="exact"] {
+  background: var(--green);
+}
+
+.bm-tree-sdk,
+.bm-tree-sw[data-state="sdk"],
+.bm-tree-dot[data-state="sdk"] {
+  background: var(--purple);
+}
+
+.bm-tree-alike,
+.bm-tree-sw[data-state="alike"] {
+  background: color-mix(in srgb, var(--green) 32%, transparent);
+}
+
+.bm-tree-pct {
+  color: var(--text);
+  font: 600 12px var(--font-mono);
+  text-align: right;
+}
+
+.bm-tree-num {
+  overflow: hidden;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.bm-tree-head .bm-tree-num {
+  text-align: right;
+}
+
+.bm-tree-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  margin: 0 2px;
+  background: var(--grey);
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+}
+
+.bm-tree-dot[data-state="nonmatching"] {
+  background: var(--orange);
+}
+
+.bm-tree-dot[data-state="unnamed"] {
+  background: var(--dim);
+}
+
+.bm-tree-row.is-note .bm-tree-name {
+  grid-column: 1 / -1;
+}
+
+.bm-tree-status {
+  color: var(--muted);
+  font: 11.5px var(--font-body);
+}
+
+.bm-tree-more {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: 600 12px var(--font-head);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.bm-tree-more:hover {
+  text-decoration: underline;
+}
+
+.bm-tree-empty {
+  padding: 48px 20px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
 .bm-explorer .evidence-list.bm-list {
   flex: none;
   height: auto;
@@ -2815,6 +3052,7 @@ main a:not([class]):hover,
    browser theme or an extension) can paint it instead. */
 html,
 .file-tree,
+.bm-tree-scroll,
 .agents .agent-list,
 .wp-card > .queue,
 .wp-card > .goal-list,
@@ -2830,6 +3068,7 @@ html,
 }
 html::-webkit-scrollbar,
 .file-tree::-webkit-scrollbar,
+.bm-tree-scroll::-webkit-scrollbar,
 .agents .agent-list::-webkit-scrollbar,
 .wp-card > .queue::-webkit-scrollbar,
 .wp-card > .goal-list::-webkit-scrollbar,
@@ -2844,6 +3083,7 @@ html::-webkit-scrollbar,
 }
 html::-webkit-scrollbar-track,
 .file-tree::-webkit-scrollbar-track,
+.bm-tree-scroll::-webkit-scrollbar-track,
 .agents .agent-list::-webkit-scrollbar-track,
 .wp-card > .queue::-webkit-scrollbar-track,
 .wp-card > .goal-list::-webkit-scrollbar-track,
@@ -2858,6 +3098,7 @@ html::-webkit-scrollbar-track,
 }
 html::-webkit-scrollbar-thumb,
 .file-tree::-webkit-scrollbar-thumb,
+.bm-tree-scroll::-webkit-scrollbar-thumb,
 .agents .agent-list::-webkit-scrollbar-thumb,
 .wp-card > .queue::-webkit-scrollbar-thumb,
 .wp-card > .goal-list::-webkit-scrollbar-thumb,
@@ -2875,6 +3116,7 @@ html::-webkit-scrollbar-thumb,
 }
 html::-webkit-scrollbar-thumb:hover,
 .file-tree::-webkit-scrollbar-thumb:hover,
+.bm-tree-scroll::-webkit-scrollbar-thumb:hover,
 .agents .agent-list::-webkit-scrollbar-thumb:hover,
 .wp-card > .queue::-webkit-scrollbar-thumb:hover,
 .wp-card > .goal-list::-webkit-scrollbar-thumb:hover,
@@ -2889,6 +3131,7 @@ html::-webkit-scrollbar-thumb:hover,
 }
 html::-webkit-scrollbar-corner,
 .file-tree::-webkit-scrollbar-corner,
+.bm-tree-scroll::-webkit-scrollbar-corner,
 .agents .agent-list::-webkit-scrollbar-corner,
 .wp-card > .queue::-webkit-scrollbar-corner,
 .wp-card > .goal-list::-webkit-scrollbar-corner,
