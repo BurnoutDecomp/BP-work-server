@@ -218,13 +218,15 @@ def test_the_github_overview_is_reused_and_a_slow_refresh_waited_for_briefly(tmp
 def test_byte_matching_is_written_in():
     page = fill_page(template(), {"bytematch": BYTEMATCH}, NOW)
 
-    assert '<strong id="bytematchPercent">33.7%</strong>' in page
-    assert '<div class="metric-total" id="bytematchCount">10,624 / 31,503 functions byte-match ARTIST</div>' in page
+    assert '<strong id="bytematchPercent">27.6%</strong>' in page
+    assert '<div class="metric-total" id="bytematchCount">2.9 MB / 10.6 MB of code matches ARTIST</div>' in page
+    assert 'id="bytematchUnit"' in page
     assert re.search(r'<span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" title="summary built '
                      r'2026-11-22 14:30:44 UTC · cl 14.00.6502">x360 dd72274ead · 29m ago</span>', page)
-    # 27.65 is 27.6499… as a double, which toFixed(1) also gives as 27.6
-    assert '<span class="b5-meter__label">Code that matches</span> <span class="b5-meter__value">27.6%</span>' in page
-    assert "2.9 MB of the game&#x27;s 10.6 MB of code." in page
+    assert '<span class="b5-meter__label">Our code exact</span> <span class="b5-meter__value">9.7%</span>' in page
+    assert "768.4 KB of the 7.7 MB compiled from our source (24.3% of our 23,683 functions)." in page
+    assert '<span class="b5-meter__label">Functions that match</span> <span class="b5-meter__value">33.7%</span>' in page
+    assert "Counted by function: 10,624 of 31,503 (5,752 exact + 4,872 XDK library)." in page
     assert "all 3,710 native sources compile</span> · <span" in page
     assert "every record proven at x360 dd72274, 1h ago" in page
     assert "CgsSound::&lt;Prepare&gt;" in page
@@ -236,9 +238,9 @@ def test_byte_matching_is_written_in():
     assert '<span class="bm-area-nums">686 / 2,383 · 9.8%</span>' in page
     assert '<i class="sw sw-amber" aria-hidden="true"></i>compiled, not matching<span class="">13,793</span>' in page
     # the licence card's meter, and a description with the byte match alone
-    assert 'aria-label="X360 byte match" aria-valuenow="33.72"' in page
-    assert 'X360 byte match</span> <span class="b5-meter__value" data-b5-progress-label>33.7%</span>' in page
-    assert "33.7% of the Xbox 360 functions byte-matching the original." in page
+    assert 'aria-label="X360 byte match" aria-valuenow="27.65"' in page
+    assert 'X360 byte match</span> <span class="b5-meter__value" data-b5-progress-label>27.6%</span>' in page
+    assert "27.6% of the Xbox 360 code bytes matching the original." in page
 
 
 def test_the_byte_match_list_is_written_in():

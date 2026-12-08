@@ -1364,6 +1364,16 @@ main a:not([class]):hover,
   font-size: 34px;
 }
 
+.bm-ring-block {
+  display: grid;
+  gap: 14px;
+}
+
+.bm-ring-controls {
+  display: flex;
+  align-items: center;
+}
+
 /* top-aligned: the ring follows its introduction rather than floating mid-row */
 .bm-ring-row {
   display: grid;

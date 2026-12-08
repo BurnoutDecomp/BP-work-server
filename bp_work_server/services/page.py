@@ -398,6 +398,7 @@ class Segment:
     value: Any
     color: str
     title: str | None = None
+    display: str | None = None
 
 
 RING_METERS = {"tu": "meterUnits", "fn": "meterFuncs", "exe": "meterBuild", "bytematch": "meterMatch"}
@@ -433,11 +434,12 @@ def set_donut(edits: Edits, ring_id: str, segments: list[Segment], percent: floa
         value = max(0, num(seg.value))
         title = f' title="{esc(seg.title)}"' if seg.title else ""
         share = f"{fixed(value / total * 100)}%" if total else "–"
+        shown = seg.display if seg.display is not None else fmt_int(value)
         # The spaces fall between grid items, where they take no room; they keep "done
         # 4,244 96.2%" apart for a reader of the text.
         rows.append(
             f'<div class="legend-row"><span class="sw sw-{seg.color}"></span> <span class="lg-label"{title}>'
-            f'{esc(seg.label)}</span> <span class="lg-n">{fmt_int(value)}</span> <span class="lg-pct">{share}</span></div>'
+            f'{esc(seg.label)}</span> <span class="lg-n">{esc(shown)}</span> <span class="lg-pct">{share}</span></div>'
         )
     edits.html(f"{ring_id}Legend", "".join(rows))
 
@@ -769,9 +771,11 @@ def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime) -> No
     counts = summary.get("status_counts") or {}
     whole = (summary.get("totals") or {}).get("all") or {}
     set_donut(edits, "bytematch", [
-        Segment(st.label, (counts.get(st.key) or {}).get("functions"), st.color, st.title) for st in BM_STATES
-    ], num((summary.get("percent") or {}).get("matched_functions")),
-        f"{fmt_int(whole.get('matched'))} / {fmt_int(whole.get('functions'))} functions byte-match ARTIST")
+        Segment(st.label, (counts.get(st.key) or {}).get("bytes"), st.color, st.title,
+                fmt_bytes((counts.get(st.key) or {}).get("bytes")))
+        for st in BM_STATES
+    ], num((summary.get("percent") or {}).get("image_bytes")),
+        f"{fmt_bytes(whole.get('matched_bytes'))} / {fmt_bytes(whole.get('bytes'))} of code matches ARTIST")
     render_bytematch_facts(edits, summary, now)
     render_bytematch_history(edits, summary.get("history") or [])
     render_bytematch_recent(edits, summary.get("recent") or [], now)
@@ -902,16 +906,16 @@ def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime)
     whole, game, sdk = totals.get("all") or {}, totals.get("game") or {}, totals.get("sdk") or {}
     edits.html("bytematchFacts", "".join((
         bytematch_meter(
-            "Code that matches", num(percent.get("image_bytes")),
-            f"Like the ring, counted by size: {fmt_bytes(whole.get('matched_bytes'))} of the game's "
-            f"{fmt_bytes(whole.get('bytes'))} of code.",
-            f"{fmt_int(whole.get('matched_bytes'))} of {fmt_int(whole.get('bytes'))} bytes of code: "
-            "our exact functions plus XDK library code.", "success"),
-        bytematch_meter(
-            "Our functions exact", num(percent.get("exact_functions")),
-            f"{fmt_int(game.get('exact'))} of the {fmt_int(game.get('functions'))} functions compiled from our source "
-            f"({fixed(num(percent.get('exact_bytes')))}% of their code).",
+            "Our code exact", num(percent.get("exact_bytes")),
+            f"{fmt_bytes(game.get('exact_bytes'))} of the {fmt_bytes(game.get('bytes'))} compiled from our source "
+            f"({fixed(num(percent.get('exact_functions')))}% of our {fmt_int(game.get('functions'))} functions).",
             f"Our source is the image less the {fmt_int(sdk.get('functions'))} XDK library functions and the unnamed ones."),
+        bytematch_meter(
+            "Functions that match", num(percent.get("matched_functions")),
+            f"Counted by function: {fmt_int(whole.get('matched'))} of {fmt_int(whole.get('functions'))} "
+            f"({fmt_int(game.get('exact'))} exact + {fmt_int(sdk.get('functions'))} XDK library).",
+            f"{fmt_int(whole.get('matched'))} of {fmt_int(whole.get('functions'))} functions: "
+            "our exact functions plus XDK library functions.", "success"),
         bytematch_meter(
             "Fuzzy match", num(percent.get("fuzzy_bytes")),
             "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",
@@ -1593,8 +1597,8 @@ def describe(state: dict[str, Any] | None, summary: dict[str, Any] | None) -> st
             covered = num(totals.get("done_funcs")) + num(totals.get("external_funcs"))
             figures.append(f"{fixed(covered / funcs * 100)}% of functions covered")
     if summary and summary.get("available"):
-        matched = num((summary.get("percent") or {}).get("matched_functions"))
-        figures.append(f"{fixed(matched)}% of the Xbox 360 functions byte-matching the original")
+        matched = num((summary.get("percent") or {}).get("image_bytes"))
+        figures.append(f"{fixed(matched)}% of the Xbox 360 code bytes matching the original")
     if not figures:
         return None
     return f"{STATIC_DESCRIPTION.removesuffix('.')}: {', '.join(figures)}."
