@@ -883,17 +883,6 @@ def render_bytematch_list(edits: Edits, page: dict[str, Any], measured: bool, re
         edits.attr("bmPageNext", "disabled", True)
 
 
-def bytematch_meter(label: str, value: float, note: str, title: str, tone: str | None = None) -> str:
-    tone_attr = f' data-tone="{tone}"' if tone else ""
-    # spaced like the legend rows: a meter is a grid
-    return (
-        f'<div class="b5-meter bm-meter"{tone_attr} style="--b5-meter: {js_number(clamp(value) / 100)};"'
-        f' title="{esc(title)}"><span class="b5-meter__label">{esc(label)}</span> <span class="b5-meter__value">'
-        f'{fixed(value)}%</span> <span class="b5-meter__bar" aria-hidden="true"></span> '
-        f'<small class="bm-meter__note">{esc(note)}</small></div>'
-    )
-
-
 def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
     meta = summary.get("meta") or {}
     if meta.get("b5_commit"):
@@ -903,12 +892,33 @@ def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime)
         edits.text("bytematchStamp", f"x360 {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
     percent = summary.get("percent") or {}
     totals = summary.get("totals") or {}
+    counts = summary.get("status_counts") or {}
     game = totals.get("game") or {}
-    edits.html("bytematchFacts", bytematch_meter(
-        "Fuzzy match", num(percent.get("fuzzy_bytes")),
-        f"Instruction similarity across our {fmt_bytes(game.get('bytes'))} of code: exact counts 100%, no body counts 0%.",
-        "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions "
-        "compiled from our source.", "info"))
+    exact_pct = clamp(num(percent.get("exact_bytes")))
+    fuzzy_pct = max(exact_pct, clamp(num(percent.get("fuzzy_bytes"))))
+    fuzzy_gain = max(0.0, fuzzy_pct - exact_pct)
+    nonmatching_bytes = num((counts.get("nonmatching") or {}).get("bytes"))
+    game_bytes = num(game.get("bytes"))
+    fuzzy_bytes = (num(game["fuzzy_bytes"]) if game.get("fuzzy_bytes") is not None
+                   else fuzzy_pct / 100.0 * game_bytes)
+    nonmatching_sim = (clamp((fuzzy_bytes - num(game.get("exact_bytes"))) / nonmatching_bytes * 100.0)
+                       if nonmatching_bytes else 0.0)
+    title = ("Our code by size: byte-exact code plus partial instruction similarity (fuzzy match) "
+             "inside compiled, not matching functions.")
+    note = (
+        f'<span class="bm-meter__key"><i class="sw sw-green" aria-hidden="true"></i>{fixed(exact_pct)}% exact</span>'
+        f' + <span class="bm-meter__key"><i class="sw sw-blue" aria-hidden="true"></i>{fixed(fuzzy_gain)}% '
+        f'fuzzy credit inside compiled, not matching ({fixed(nonmatching_sim)}% avg)</span>'
+        f' · {esc(fmt_bytes(game.get("bytes")))} our source'
+    )
+    edits.html(
+        "bytematchFacts",
+        f'<div class="b5-meter bm-meter bm-meter--split" data-tone="info" '
+        f'style="--bm-exact: {js_number(exact_pct)}%; --bm-fuzzy: {js_number(fuzzy_pct)}%;" '
+        f'title="{esc(title)}"><span class="b5-meter__label">Our code at a glance</span> '
+        f'<span class="b5-meter__value">{fixed(fuzzy_pct)}%</span> <span class="b5-meter__bar" aria-hidden="true">'
+        f'</span> <small class="bm-meter__note">{note}</small></div>',
+    )
     render_bytematch_status(edits, summary, now)
 
 

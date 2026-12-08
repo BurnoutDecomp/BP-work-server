@@ -51,9 +51,9 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=71" />
+    <link rel="stylesheet" href="/static/app.css?v=74" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=5" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/phone.css?v=7" media="(max-width: 680px)" />
   </head>
   <body class="b5-page">
     <a class="b5-skip-link" href="#progress">Skip to progress</a>
@@ -309,12 +309,11 @@
           <span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" hidden></span>
         </div>
         <div class="wp-body bytematch-panel" id="bytematchCard" aria-label="Byte matching">
-          <!-- The measure, its ring and the facts on the left; how it moved and what matched
-               last on the right, from the top. The ring is every function by state, the share
-               that matches in its middle; the other shares are bars under it; the
-               measurement's own state is one line. -->
+          <!-- The recap, toggles, ring and status on the left; how it moved and what matched
+               last on the right, from the top. -->
           <div class="bm-overview">
             <div class="bm-main">
+              <div class="bm-facts bm-recap" id="bytematchFacts" role="group" aria-label="Byte-match recap"></div>
               <div class="bm-intro">
                 <div class="bm-unit-controls">
                   <div class="b5-filter-group b5-filter-group--paint" id="bytematchUnit" role="group" aria-label="Count by">
@@ -343,8 +342,6 @@
                   <small class="vp-hint" id="bytematchHint">The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.</small>
                 </div>
               </div>
-              <!-- Fuzzy similarity across our own code, as a slim car-stat bar -->
-              <div class="bm-facts" id="bytematchFacts" role="group" aria-label="Byte-match shares"></div>
               <p class="bm-status" id="bytematchStatus"></p>
             </div>
             <div class="vp-side bm-side">
@@ -776,6 +773,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=5" defer></script>
     <script src="/static/x360-tree.js?v=1" defer></script>
-    <script type="module" src="/static/app.js?v=66"></script>
+    <script type="module" src="/static/app.js?v=68"></script>
   </body>
 </html>

@@ -4295,7 +4295,6 @@ function renderBytematchFacts(s) {
   if (!host) return;
   clearNode(host);
   const meta = s.meta || {};
-  const objects = (s.totals || {}).objects || {};
   // the summary's commit and age, at the right of the section's header
   const stamp = el("bytematchStamp");
   if (stamp) {
@@ -4305,27 +4304,49 @@ function renderBytematchFacts(s) {
       stamp.title = `summary built ${fmtTime(meta.generated_at)}${meta.toolchain ? ` · ${meta.toolchain}` : ""}`;
     }
   }
-  // The other shares, as the license card's slim car-stat bars: a plain name, the share,
-  // the bar, and one line saying what it counts (the title keeps the exact figures).
-  const share = (label, value, note, title, tone) => {
-    const meter = div("b5-meter bm-meter");
-    if (tone) meter.dataset.tone = tone;
-    const bar = span("b5-meter__bar", "");
-    bar.setAttribute("aria-hidden", "true");
-    meter.append(span("b5-meter__label", label), span("b5-meter__value", `${value.toFixed(1)}%`), bar);
-    const line = document.createElement("small");
-    line.className = "bm-meter__note";
-    line.textContent = note;
-    meter.appendChild(line);
-    meter.style.setProperty("--b5-meter", String(Math.max(0, Math.min(100, value)) / 100));
-    if (title) meter.title = title;
-    host.appendChild(meter);
-  };
   const pct = (k) => Number((s.percent || {})[k] || 0);
+  const counts = s.status_counts || {};
   const game = (s.totals || {}).game || {};
-  share("Fuzzy match", pct("fuzzy_bytes"),
-    `Instruction similarity across our ${fmtBytes(game.bytes)} of code: exact counts 100%, no body counts 0%.`,
-    "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions compiled from our source.", "info");
+  const exactPct = Math.max(0, Math.min(100, pct("exact_bytes")));
+  const fuzzyPct = Math.max(exactPct, Math.min(100, pct("fuzzy_bytes")));
+  const fuzzyGain = Math.max(0, fuzzyPct - exactPct);
+  const nonmatchingBytes = Number((counts.nonmatching || {}).bytes || 0);
+  const gameBytes = Number(game.bytes || 0);
+  const fuzzyBytes = game.fuzzy_bytes != null ? Number(game.fuzzy_bytes) : (fuzzyPct / 100) * gameBytes;
+  const nonmatchingSim = nonmatchingBytes > 0
+    ? Math.max(0, Math.min(100, ((fuzzyBytes - Number(game.exact_bytes || 0)) / nonmatchingBytes) * 100))
+    : 0;
+
+  const meter = div("b5-meter bm-meter bm-meter--split");
+  meter.dataset.tone = "info";
+  meter.style.setProperty("--bm-exact", `${exactPct.toFixed(2)}%`);
+  meter.style.setProperty("--bm-fuzzy", `${fuzzyPct.toFixed(2)}%`);
+  meter.title = "Our code by size: byte-exact code plus partial instruction similarity (fuzzy match) inside compiled, not matching functions.";
+  const bar = span("b5-meter__bar", "");
+  bar.setAttribute("aria-hidden", "true");
+  meter.append(
+    span("b5-meter__label", "Our code at a glance"),
+    span("b5-meter__value", `${fuzzyPct.toFixed(1)}%`),
+    bar,
+  );
+  const line = document.createElement("small");
+  line.className = "bm-meter__note";
+  const key = (color, textValue) => {
+    const k = span("bm-meter__key", "");
+    const sw = document.createElement("i");
+    sw.className = `sw sw-${color}`;
+    sw.setAttribute("aria-hidden", "true");
+    k.append(sw, document.createTextNode(textValue));
+    return k;
+  };
+  line.append(
+    key("green", `${exactPct.toFixed(1)}% exact`),
+    document.createTextNode(" + "),
+    key("blue", `${fuzzyGain.toFixed(1)}% fuzzy credit inside compiled, not matching (${nonmatchingSim.toFixed(1)}% avg)`),
+    document.createTextNode(` · ${fmtBytes(game.bytes)} our source`),
+  );
+  meter.appendChild(line);
+  host.appendChild(meter);
   renderBytematchStatus(s);
 }
 

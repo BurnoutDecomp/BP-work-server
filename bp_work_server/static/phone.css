@@ -753,6 +753,15 @@ html:has(.b5-site-header) {
   gap: 12px;
 }
 
+.bm-recap {
+  padding-bottom: 12px;
+}
+
+.bm-meter--split .b5-meter__bar {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%);
+}
+
 .bm-meter .b5-meter__label {
   font-size: 13px;
 }
