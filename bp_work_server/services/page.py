@@ -53,7 +53,6 @@ STATIC_DESCRIPTION = "Live progress dashboard for the Burnout Paradise decompila
 LIST_ROWS = 10
 
 RING_CIRCUMFERENCE = 326.7
-BM_FUZZY_CIRCUMFERENCE = 273.3
 
 
 # ---------------------------------------------------------------- the template's elements
@@ -770,46 +769,14 @@ BM_STATES = [
 
 def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
     counts = summary.get("status_counts") or {}
-    totals = summary.get("totals") or {}
-    whole, game = totals.get("all") or {}, totals.get("game") or {}
-    percent = summary.get("percent") or {}
-    fuzzy_pct = num(percent.get("fuzzy_bytes"))
-    nonmatching_bytes = num((counts.get("nonmatching") or {}).get("bytes"))
-    fuzzy_bytes = (num(game["fuzzy_bytes"]) if game.get("fuzzy_bytes") is not None
-                   else fuzzy_pct / 100.0 * num(game.get("bytes")))
-    nonmatching_sim = (max(0.0, min(1.0, (fuzzy_bytes - num(game.get("exact_bytes"))) / nonmatching_bytes))
-                       if nonmatching_bytes else 0.0)
-
-    segments = []
-    for st in BM_STATES:
-        title = (f"{st.title} ({fixed(nonmatching_sim * 100)}% fuzzy similarity; {fixed(fuzzy_pct)}% across our code.)"
-                 if st.key == "nonmatching" else st.title)
-        val = (counts.get(st.key) or {}).get("bytes")
-        segments.append(Segment(st.label, val, st.color, title, fmt_bytes(val)))
-
-    set_donut(edits, "bytematch", segments, num(percent.get("image_bytes")),
-              f"{fmt_bytes(whole.get('matched_bytes'))} / {fmt_bytes(whole.get('bytes'))} of code matches ARTIST")
-    edits.text("bytematchFuzzy", f"{fixed(fuzzy_pct)}% fuzzy")
-    edits.attr("bytematchFuzzy", "title",
-               f"Instruction similarity across our {fmt_bytes(game.get('bytes'))} of code: "
-               "exact counts 100%, missing counts 0%.")
-
-    fuzzy_arc = edits.el("bytematchFuzzyArc")
-    if fuzzy_arc is not None:
-        total = sum(max(0, num(seg.value)) for seg in segments)
-        start = sum(max(0, num(seg.value)) for seg in segments[:2])
-        nm_val = max(0, num(segments[2].value))
-        arc_len = (nm_val / total * nonmatching_sim * BM_FUZZY_CIRCUMFERENCE) if total else 0.0
-        if arc_len > 0:
-            offset = start / total * BM_FUZZY_CIRCUMFERENCE
-            edits.attr(fuzzy_arc, "hidden", None)
-            edits.attr(fuzzy_arc, "stroke-dasharray",
-                       f"{js_number(arc_len)} {js_number(BM_FUZZY_CIRCUMFERENCE - arc_len)}")
-            edits.attr(fuzzy_arc, "stroke-dashoffset", js_number(-offset))
-        else:
-            edits.attr(fuzzy_arc, "hidden", True)
-
-    render_bytematch_stamp(edits, summary, now)
+    whole = (summary.get("totals") or {}).get("all") or {}
+    set_donut(edits, "bytematch", [
+        Segment(st.label, (counts.get(st.key) or {}).get("bytes"), st.color, st.title,
+                fmt_bytes((counts.get(st.key) or {}).get("bytes")))
+        for st in BM_STATES
+    ], num((summary.get("percent") or {}).get("image_bytes")),
+        f"{fmt_bytes(whole.get('matched_bytes'))} / {fmt_bytes(whole.get('bytes'))} of code matches ARTIST")
+    render_bytematch_facts(edits, summary, now)
     render_bytematch_history(edits, summary.get("history") or [])
     render_bytematch_recent(edits, summary.get("recent") or [], now)
     render_bytematch_areas(edits, summary.get("areas") or [])
@@ -916,13 +883,39 @@ def render_bytematch_list(edits: Edits, page: dict[str, Any], measured: bool, re
         edits.attr("bmPageNext", "disabled", True)
 
 
-def render_bytematch_stamp(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
+def bytematch_meter(label: str, value: float, note: str, title: str, tone: str | None = None) -> str:
+    tone_attr = f' data-tone="{tone}"' if tone else ""
+    # spaced like the legend rows: a meter is a grid
+    return (
+        f'<div class="b5-meter bm-meter"{tone_attr} style="--b5-meter: {js_number(clamp(value) / 100)};"'
+        f' title="{esc(title)}"><span class="b5-meter__label">{esc(label)}</span> <span class="b5-meter__value">'
+        f'{fixed(value)}%</span> <span class="b5-meter__bar" aria-hidden="true"></span> '
+        f'<small class="bm-meter__note">{esc(note)}</small></div>'
+    )
+
+
+def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
     meta = summary.get("meta") or {}
     if meta.get("b5_commit"):
         edits.attr("bytematchStamp", "hidden", None)
         edits.attr("bytematchStamp", "title", f"summary built {fmt_time(meta.get('generated_at'))}"
                    + (f" · {meta['toolchain']}" if meta.get("toolchain") else ""))
         edits.text("bytematchStamp", f"x360 {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
+    percent = summary.get("percent") or {}
+    totals = summary.get("totals") or {}
+    game, sdk = totals.get("game") or {}, totals.get("sdk") or {}
+    edits.html("bytematchFacts", "".join((
+        bytematch_meter(
+            "Our code exact", num(percent.get("exact_bytes")),
+            f"{fmt_bytes(game.get('exact_bytes'))} of the {fmt_bytes(game.get('bytes'))} compiled from our source "
+            "(excluding XDK libraries and unnamed).",
+            f"Our source is the image less the {fmt_int(sdk.get('functions'))} XDK library functions and the unnamed ones."),
+        bytematch_meter(
+            "Fuzzy match", num(percent.get("fuzzy_bytes")),
+            "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",
+            "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions "
+            "compiled from our source.", "info"),
+    )))
     render_bytematch_status(edits, summary, now)
 
 

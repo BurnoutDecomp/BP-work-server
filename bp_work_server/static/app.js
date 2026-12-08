@@ -4116,19 +4116,15 @@ const BM_STATES = [
 ];
 const BM_SORT = { exact: ["first_exact", "desc"], nonmatching: ["score", "desc"], missing: ["size", "asc"] };
 const BM_UNIT_KEY = "bp-bytematch-unit-v1";
-const BM_SCOPE_KEY = "bp-bytematch-scope-v1";
-const BM_FUZZY_CIRCUMFERENCE = 273.3;
 
 function bmState() {
   if (!state.bytematch) {
     let savedUnit = "bytes";
-    let savedScope = "all";
     try {
       if (localStorage.getItem(BM_UNIT_KEY) === "functions") savedUnit = "functions";
-      if (localStorage.getItem(BM_SCOPE_KEY) === "game") savedScope = "game";
-    } catch (_) { /* default to code bytes, whole XEX */ }
+    } catch (_) { /* default to code bytes */ }
     state.bytematch = {
-      summary: null, loadedAt: 0, wired: false, unit: savedUnit, scope: savedScope, status: "", area: "", tu: "", q: "",
+      summary: null, loadedAt: 0, wired: false, unit: savedUnit, status: "", area: "", tu: "", q: "",
       offset: 0, limit: pageRows(25), total: 0, items: [], listSeq: 0,
       map: null, mapMode: "x360tus", mapSnapshot: null, mapLoadedAt: 0, mapInFlight: false,
       // the X360 map's Map/Tree switch; the tree keeps the search it was given when a
@@ -4198,11 +4194,6 @@ function wireBytematch() {
     try { localStorage.setItem(BM_UNIT_KEY, bm.unit); } catch (_) { /* default to code bytes */ }
     if (bm.summary) renderBytematch(bm.summary);
   });
-  el("bytematchScope")?.addEventListener("b5:filterchange", (event) => {
-    bm.scope = event.detail.value === "game" ? "game" : "all";
-    try { localStorage.setItem(BM_SCOPE_KEY, bm.scope); } catch (_) { /* default to whole XEX */ }
-    if (bm.summary) renderBytematch(bm.summary);
-  });
   initX360Map();
   // the history chart is drawn at its box's width
   window.addEventListener("resize", () => {
@@ -4228,18 +4219,16 @@ function bmFilter(opts = {}) {
 }
 
 function renderBytematch(s) {
-  const fuzzyArc = el("bytematchFuzzyArc");
   if (!s.available) {
     setDonut("bytematch", [{ label: "nothing measured yet", value: 1, color: "dim" }], 0, "not measured yet");
     text("bytematchPercent", "0%");
-    text("bytematchFuzzy", "");
-    if (fuzzyArc) fuzzyArc.hidden = true;
     // the license meter says so too, not 0%
     const meter = el("meterMatch");
     if (meter) {
       meter.setAttribute("aria-valuetext", "not measured yet");
       meter.querySelector("[data-b5-progress-label]").textContent = "not measured yet";
     }
+    clearNode(el("bytematchFacts"));
     clearNode(el("bytematchStatus"));
     if (el("bytematchStamp")) el("bytematchStamp").hidden = true;
     renderBytematchHistory([]);
@@ -4249,91 +4238,43 @@ function renderBytematch(s) {
   }
   const counts = s.status_counts || {};
   const whole = (s.totals || {}).all || {};
-  const game = (s.totals || {}).game || {};
-  const percent = s.percent || {};
-  const byBytes = bmState().unit !== "functions";
-  const ourOnly = bmState().scope === "game";
   const unitEl = el("bytematchUnit");
-  const scopeEl = el("bytematchScope");
+  const byBytes = bmState().unit !== "functions";
   if (unitEl) createFilterGroup(unitEl).select(byBytes ? "bytes" : "functions", { emit: false });
-  if (scopeEl) createFilterGroup(scopeEl).select(ourOnly ? "game" : "all", { emit: false });
-
-  const states = ourOnly ? BM_STATES.filter((st) => st.key !== "sdk" && st.key !== "unnamed") : BM_STATES;
-  const pctKey = byBytes ? (ourOnly ? "exact_bytes" : "image_bytes") : (ourOnly ? "exact_functions" : "matched_functions");
-  const fuzzyPct = Number(percent.fuzzy_bytes || 0);
-  const nonmatchingBytes = Number((counts.nonmatching || {}).bytes || 0);
-  const fuzzyBytes = game.fuzzy_bytes != null ? Number(game.fuzzy_bytes) : (fuzzyPct / 100) * Number(game.bytes || 0);
-  const nonmatchingSim = nonmatchingBytes > 0
-    ? Math.max(0, Math.min(1, (fuzzyBytes - Number(game.exact_bytes || 0)) / nonmatchingBytes))
-    : 0;
-
-  text("bytematchUnitLabel", ourOnly
-    ? (byBytes ? "our code matches" : "our functions match")
-    : (byBytes ? "code bytes match" : "functions match"));
-  const fuzzyEl = el("bytematchFuzzy");
-  if (fuzzyEl) {
-    fuzzyEl.textContent = `${fuzzyPct.toFixed(1)}% fuzzy`;
-    fuzzyEl.title = `Instruction similarity across our ${fmtBytes(game.bytes)} of code: exact counts 100%, missing counts 0%.`;
-  }
-  text("bytematchHint",
-    `${ourOnly ? "Code compiled from our source, excluding XDK libraries and unnamed functions"
-      : (byBytes ? "Every byte of ARTIST's catalogued code, by state" : "Every function of ARTIST, by state")}`
-    + " (inner blue arc: fuzzy similarity inside non-matching code). Click a state to list its functions.");
-
-  const segments = states.map((st) => {
+  text("bytematchUnitLabel", byBytes ? "code bytes match" : "functions match");
+  text("bytematchHint", byBytes
+    ? "The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."
+    : "The ring is every function of ARTIST, by state. A function matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.");
+  // The ring counts every ARTIST byte or function by state; its centre is the share that
+  // byte-matches (exact from our source, or linked from the XDK): the two matching states
+  // lead, so that share is the arc from the top. The other shares are bars under it.
+  setDonut("bytematch", BM_STATES.map((st) => {
     const bucket = counts[st.key] || {};
-    const title = st.key === "nonmatching"
-      ? `${st.title} (${(nonmatchingSim * 100).toFixed(1)}% fuzzy similarity; ${fuzzyPct.toFixed(1)}% across our code.)`
-      : st.title;
     return {
-      key: st.key,
       label: st.label,
       value: Number(byBytes ? bucket.bytes || 0 : bucket.functions || 0),
       display: byBytes ? fmtBytes(bucket.bytes || 0) : null,
       color: st.color,
-      title,
+      title: st.title,
       onClick: () => bmFilter({ status: st.key }),
     };
-  });
-  setDonut("bytematch", segments, Number(percent[pctKey] || 0),
-    ourOnly
-      ? (byBytes
-        ? `${fmtBytes(game.exact_bytes)} / ${fmtBytes(game.bytes)} of our code matches ARTIST`
-        : `${fmtInt(game.exact)} / ${fmtInt(game.functions)} of our functions match ARTIST`)
-      : (byBytes
-        ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ARTIST`
-        : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ARTIST`));
-
-  if (fuzzyArc) {
-    const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0);
-    let start = 0;
-    let nonmatchingSeg = null;
-    for (const seg of segments) {
-      if (seg.key === "nonmatching") {
-        nonmatchingSeg = seg;
-        break;
-      }
-      start += Math.max(0, seg.value);
-    }
-    const len = total && nonmatchingSeg ? (Math.max(0, nonmatchingSeg.value) / total) * nonmatchingSim * BM_FUZZY_CIRCUMFERENCE : 0;
-    if (len > 0) {
-      const offset = (start / total) * BM_FUZZY_CIRCUMFERENCE;
-      fuzzyArc.hidden = false;
-      fuzzyArc.setAttribute("stroke-dasharray", `${len.toFixed(1)} ${(BM_FUZZY_CIRCUMFERENCE - len).toFixed(1)}`);
-      fuzzyArc.setAttribute("stroke-dashoffset", (-offset).toFixed(1));
-    } else {
-      fuzzyArc.hidden = true;
-    }
-  }
-  renderBytematchStamp(s);
+  }), Number((s.percent || {})[byBytes ? "image_bytes" : "matched_functions"] || 0),
+  byBytes
+    ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ARTIST`
+    : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ARTIST`);
+  renderBytematchFacts(s);
   renderBytematchHistory(s.history || []);
   renderBytematchRecent(s.recent || []);
   renderBytematchAreas(s.areas || []);
   renderBytematchChips();
 }
 
-function renderBytematchStamp(s) {
+function renderBytematchFacts(s) {
+  const host = el("bytematchFacts");
+  if (!host) return;
+  clearNode(host);
   const meta = s.meta || {};
+  const objects = (s.totals || {}).objects || {};
   // the summary's commit and age, at the right of the section's header
   const stamp = el("bytematchStamp");
   if (stamp) {
@@ -4343,6 +4284,38 @@ function renderBytematchStamp(s) {
       stamp.title = `summary built ${fmtTime(meta.generated_at)}${meta.toolchain ? ` · ${meta.toolchain}` : ""}`;
     }
   }
+  // The other shares, as the license card's slim car-stat bars: a plain name, the share,
+  // the bar, and one line saying what it counts (the title keeps the exact figures).
+  const share = (label, value, note, title, tone) => {
+    const meter = div("b5-meter bm-meter");
+    if (tone) meter.dataset.tone = tone;
+    const bar = span("b5-meter__bar", "");
+    bar.setAttribute("aria-hidden", "true");
+    meter.append(span("b5-meter__label", label), span("b5-meter__value", `${value.toFixed(1)}%`), bar);
+    const line = document.createElement("small");
+    line.className = "bm-meter__note";
+    line.textContent = note;
+    meter.appendChild(line);
+    meter.style.setProperty("--b5-meter", String(Math.max(0, Math.min(100, value)) / 100));
+    if (title) meter.title = title;
+    host.appendChild(meter);
+  };
+  const pct = (k) => Number((s.percent || {})[k] || 0);
+  const game = (s.totals || {}).game || {};
+  const sdk = (s.totals || {}).sdk || {};
+  const byBytes = bmState().unit !== "functions";
+  if (byBytes) {
+    share("Our code exact", pct("exact_bytes"),
+      `${fmtBytes(game.exact_bytes)} of the ${fmtBytes(game.bytes)} compiled from our source (excluding XDK libraries and unnamed).`,
+      `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
+  } else {
+    share("Our functions exact", pct("exact_functions"),
+      `${fmtInt(game.exact)} of the ${fmtInt(game.functions)} functions compiled from our source (excluding XDK libraries and unnamed).`,
+      `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
+  }
+  share("Fuzzy match", pct("fuzzy_bytes"),
+    "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",
+    "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions compiled from our source.", "info");
   renderBytematchStatus(s);
 }
 
