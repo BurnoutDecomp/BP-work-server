@@ -219,14 +219,15 @@ def test_byte_matching_is_written_in():
     page = fill_page(template(), {"bytematch": BYTEMATCH}, NOW)
 
     assert '<strong id="bytematchPercent">27.6%</strong>' in page
+    assert '<small class="bm-ring-fuzzy" id="bytematchFuzzy" title="Instruction similarity across our 7.7 MB of code: exact counts 100%, missing counts 0%.">35.6% fuzzy</small>' in page
+    assert '<circle class="ring-fuzzy" id="bytematchFuzzyArc"' in page
+    assert 'stroke-dasharray=' in page.split('id="bytematchFuzzyArc"')[1].split('>')[0]
     assert '<div class="metric-total" id="bytematchCount">2.9 MB / 10.6 MB of code matches ARTIST</div>' in page
     assert 'id="bytematchUnit"' in page
+    assert 'id="bytematchScope"' in page
     assert re.search(r'<span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" title="summary built '
                      r'2026-11-22 14:30:44 UTC · cl 14.00.6502">x360 dd72274ead · 29m ago</span>', page)
-    assert '<span class="b5-meter__label">Our code exact</span> <span class="b5-meter__value">9.7%</span>' in page
-    assert "768.4 KB of the 7.7 MB compiled from our source (excluding XDK libraries and unnamed)." in page
-    assert "Functions that match" not in page
-    assert '<span class="b5-meter__label">Fuzzy match</span> <span class="b5-meter__value">35.6%</span>' in page
+    assert "bytematchFacts" not in page
     assert "all 3,710 native sources compile</span> · <span" in page
     assert "every record proven at x360 dd72274, 1h ago" in page
     assert "CgsSound::&lt;Prepare&gt;" in page

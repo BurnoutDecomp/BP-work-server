@@ -1366,8 +1366,30 @@ main a:not([class]):hover,
 
 .bm-unit-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 10px 14px;
   margin-bottom: 12px;
+}
+
+.ring-fuzzy {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 3;
+  stroke-linecap: butt;
+  opacity: 0.9;
+  transition: stroke-dasharray 700ms cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.b5-ring__label .bm-ring-fuzzy {
+  color: var(--blue);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  margin-top: -2px;
+}
+
+.b5-ring__label .bm-ring-fuzzy:empty {
+  display: none;
 }
 
 /* top-aligned: the ring follows its introduction rather than floating mid-row */
@@ -1384,35 +1406,9 @@ main a:not([class]):hover,
   max-width: 420px;
 }
 
-/* The other shares under the ring, as the license card's slim car-stat bars: our own
-   code/functions exact (excluding XDK and unnamed), and the fuzzy match. Each name and
-   share over its bar, and a line under it saying what it counts. */
-.bm-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 26px;
-}
-
-.bm-meter {
-  grid-template-rows: auto auto 1fr;
-  align-content: start;
-  min-width: 0;
-}
-
-.bm-meter .b5-meter__label {
-  font-size: 13.5px;
-}
-
-.bm-meter__note {
-  grid-column: 1 / -1;
-  color: var(--faint);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-/* the measurement's own state: one quiet line under the bars, a problem in its colour */
+/* the measurement's own state: one quiet line under the ring, a problem in its colour */
 .bm-status {
-  margin: -12px 0 0;
+  margin: -8px 0 0;
   color: var(--faint);
   font-size: 11.5px;
   line-height: 1.5;
@@ -3220,13 +3216,6 @@ html::-webkit-scrollbar-corner,
   .vp-head {
     flex-direction: column;
     align-items: flex-start;
-  }
-}
-
-/* Narrow sections: the share bars one under another. */
-@container wp-sections (max-width: 560px) {
-  .bm-facts {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

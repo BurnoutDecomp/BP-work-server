@@ -51,9 +51,9 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=67" />
+    <link rel="stylesheet" href="/static/app.css?v=68" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=3" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/phone.css?v=4" media="(max-width: 680px)" />
   </head>
   <body class="b5-page">
     <a class="b5-skip-link" href="#progress">Skip to progress</a>
@@ -321,6 +321,10 @@
                     <button class="b5-filter" type="button" data-b5-value="bytes" aria-pressed="true">Code bytes</button>
                     <button class="b5-filter" type="button" data-b5-value="functions" aria-pressed="false">Functions</button>
                   </div>
+                  <div class="b5-filter-group b5-filter-group--paint" id="bytematchScope" role="group" aria-label="Scope">
+                    <button class="b5-filter" type="button" data-b5-value="all" aria-pressed="true">Whole XEX</button>
+                    <button class="b5-filter" type="button" data-b5-value="game" aria-pressed="false">Our code</button>
+                  </div>
                 </div>
                 <div class="metric-total" id="bytematchCount">&middot;</div>
                 <p class="vp-intro">The native Xbox 360 tree (b5-decomp <code>x360</code>) compiled with the console's own XDK compiler and compared with the shipped game, function by function. Exact means the same bytes outside the fields the linker fills in, with the same callees and constants. Contributors measure where the XDK is installed; every push to the branch or to the records refreshes this panel.</p>
@@ -329,17 +333,16 @@
                 <div class="b5-ring wp-ring big" id="bytematchRing">
                   <svg viewBox="0 0 120 120" aria-hidden="true">
                     <circle class="b5-ring__track" cx="60" cy="60" r="52" />
+                    <circle class="ring-fuzzy" id="bytematchFuzzyArc" cx="60" cy="60" r="43.5" hidden />
                     <g class="ring-segments"></g>
                   </svg>
-                  <span class="b5-ring__label"><strong id="bytematchPercent">0%</strong> <small id="bytematchUnitLabel">code bytes match</small></span>
+                  <span class="b5-ring__label"><strong id="bytematchPercent">0%</strong> <small id="bytematchUnitLabel">code bytes match</small> <small class="bm-ring-fuzzy" id="bytematchFuzzy"></small></span>
                 </div>
                 <div class="vp-legend">
                   <div class="legend" id="bytematchLegend"></div>
-                  <small class="vp-hint" id="bytematchHint">The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.</small>
+                  <small class="vp-hint" id="bytematchHint">Every byte of ARTIST's catalogued code, by state (inner blue arc: fuzzy similarity inside non-matching code). Click a state to list its functions.</small>
                 </div>
               </div>
-              <!-- the other shares as slim car-stat bars, each with a line saying what it counts -->
-              <div class="bm-facts" id="bytematchFacts" role="group" aria-label="Byte-match shares"></div>
               <p class="bm-status" id="bytematchStatus"></p>
             </div>
             <div class="vp-side bm-side">
@@ -771,6 +774,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=5" defer></script>
     <script src="/static/x360-tree.js?v=1" defer></script>
-    <script type="module" src="/static/app.js?v=62"></script>
+    <script type="module" src="/static/app.js?v=63"></script>
   </body>
 </html>
