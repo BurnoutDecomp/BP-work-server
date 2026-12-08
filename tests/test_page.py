@@ -221,6 +221,7 @@ def test_byte_matching_is_written_in():
     assert '<strong id="bytematchPercent">27.6%</strong>' in page
     assert '<div class="metric-total" id="bytematchCount">2.9 MB / 10.6 MB of code matches ARTIST</div>' in page
     assert 'id="bytematchScope"' in page
+    assert 'role="switch"' in page
     assert 'id="bytematchUnit"' in page
     assert re.search(r'<span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" title="summary built '
                      r'2026-11-22 14:30:44 UTC · cl 14.00.6502">x360 dd72274ead · 29m ago</span>', page)

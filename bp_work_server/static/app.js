@@ -4197,8 +4197,8 @@ function wireBytematch() {
     try { localStorage.setItem(BM_UNIT_KEY, bm.unit); } catch (_) { /* default to code bytes */ }
     if (bm.summary) renderBytematch(bm.summary);
   });
-  el("bytematchScope")?.addEventListener("b5:filterchange", (event) => {
-    bm.scope = event.detail.value === "game" ? "game" : "all";
+  el("bytematchScope")?.addEventListener("click", () => {
+    bm.scope = bm.scope === "game" ? "all" : "game";
     try { localStorage.setItem(BM_SCOPE_KEY, bm.scope); } catch (_) { /* default to whole XEX */ }
     if (bm.summary) renderBytematch(bm.summary);
   });
@@ -4252,7 +4252,7 @@ function renderBytematch(s) {
   const byBytes = bmState().unit !== "functions";
   const ourOnly = bmState().scope === "game";
   if (unitEl) createFilterGroup(unitEl).select(byBytes ? "bytes" : "functions", { emit: false });
-  if (scopeEl) createFilterGroup(scopeEl).select(ourOnly ? "game" : "all", { emit: false });
+  if (scopeEl) scopeEl.setAttribute("aria-checked", String(ourOnly));
   const states = ourOnly ? BM_STATES.filter((st) => st.key !== "sdk" && st.key !== "unnamed") : BM_STATES;
   const pctKey = byBytes ? (ourOnly ? "exact_bytes" : "image_bytes") : (ourOnly ? "exact_functions" : "matched_functions");
   text("bytematchUnitLabel", ourOnly
