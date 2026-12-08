@@ -4116,15 +4116,18 @@ const BM_STATES = [
 ];
 const BM_SORT = { exact: ["first_exact", "desc"], nonmatching: ["score", "desc"], missing: ["size", "asc"] };
 const BM_UNIT_KEY = "bp-bytematch-unit-v1";
+const BM_SCOPE_KEY = "bp-bytematch-scope-v1";
 
 function bmState() {
   if (!state.bytematch) {
     let savedUnit = "bytes";
+    let savedScope = "all";
     try {
       if (localStorage.getItem(BM_UNIT_KEY) === "functions") savedUnit = "functions";
-    } catch (_) { /* default to code bytes */ }
+      if (localStorage.getItem(BM_SCOPE_KEY) === "game") savedScope = "game";
+    } catch (_) { /* default to code bytes, whole XEX */ }
     state.bytematch = {
-      summary: null, loadedAt: 0, wired: false, unit: savedUnit, status: "", area: "", tu: "", q: "",
+      summary: null, loadedAt: 0, wired: false, unit: savedUnit, scope: savedScope, status: "", area: "", tu: "", q: "",
       offset: 0, limit: pageRows(25), total: 0, items: [], listSeq: 0,
       map: null, mapMode: "x360tus", mapSnapshot: null, mapLoadedAt: 0, mapInFlight: false,
       // the X360 map's Map/Tree switch; the tree keeps the search it was given when a
@@ -4194,6 +4197,11 @@ function wireBytematch() {
     try { localStorage.setItem(BM_UNIT_KEY, bm.unit); } catch (_) { /* default to code bytes */ }
     if (bm.summary) renderBytematch(bm.summary);
   });
+  el("bytematchScope")?.addEventListener("b5:filterchange", (event) => {
+    bm.scope = event.detail.value === "game" ? "game" : "all";
+    try { localStorage.setItem(BM_SCOPE_KEY, bm.scope); } catch (_) { /* default to whole XEX */ }
+    if (bm.summary) renderBytematch(bm.summary);
+  });
   initX360Map();
   // the history chart is drawn at its box's width
   window.addEventListener("resize", () => {
@@ -4238,17 +4246,26 @@ function renderBytematch(s) {
   }
   const counts = s.status_counts || {};
   const whole = (s.totals || {}).all || {};
+  const game = (s.totals || {}).game || {};
   const unitEl = el("bytematchUnit");
+  const scopeEl = el("bytematchScope");
   const byBytes = bmState().unit !== "functions";
+  const ourOnly = bmState().scope === "game";
   if (unitEl) createFilterGroup(unitEl).select(byBytes ? "bytes" : "functions", { emit: false });
-  text("bytematchUnitLabel", byBytes ? "code bytes match" : "functions match");
-  text("bytematchHint", byBytes
-    ? "The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."
-    : "The ring is every function of ARTIST, by state. A function matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.");
-  // The ring counts every ARTIST byte or function by state; its centre is the share that
-  // byte-matches (exact from our source, or linked from the XDK): the two matching states
-  // lead, so that share is the arc from the top. The other shares are bars under it.
-  setDonut("bytematch", BM_STATES.map((st) => {
+  if (scopeEl) createFilterGroup(scopeEl).select(ourOnly ? "game" : "all", { emit: false });
+  const states = ourOnly ? BM_STATES.filter((st) => st.key !== "sdk" && st.key !== "unnamed") : BM_STATES;
+  const pctKey = byBytes ? (ourOnly ? "exact_bytes" : "image_bytes") : (ourOnly ? "exact_functions" : "matched_functions");
+  text("bytematchUnitLabel", ourOnly
+    ? (byBytes ? "our code matches" : "our functions match")
+    : (byBytes ? "code bytes match" : "functions match"));
+  text("bytematchHint", ourOnly
+    ? "The ring is code compiled from our source, excluding XDK libraries and unnamed functions. Click a state to list its functions."
+    : (byBytes
+      ? "The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."
+      : "The ring is every function of ARTIST, by state. A function matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."));
+  // The ring counts every ARTIST byte or function by state (or our own source alone); its
+  // centre is the share that byte-matches: the matching states lead from 12 o'clock.
+  setDonut("bytematch", states.map((st) => {
     const bucket = counts[st.key] || {};
     return {
       label: st.label,
@@ -4258,10 +4275,14 @@ function renderBytematch(s) {
       title: st.title,
       onClick: () => bmFilter({ status: st.key }),
     };
-  }), Number((s.percent || {})[byBytes ? "image_bytes" : "matched_functions"] || 0),
-  byBytes
-    ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ARTIST`
-    : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ARTIST`);
+  }), Number((s.percent || {})[pctKey] || 0),
+  ourOnly
+    ? (byBytes
+      ? `${fmtBytes(game.exact_bytes)} / ${fmtBytes(game.bytes)} of our code matches ARTIST`
+      : `${fmtInt(game.exact)} / ${fmtInt(game.functions)} of our functions match ARTIST`)
+    : (byBytes
+      ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ARTIST`
+      : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ARTIST`));
   renderBytematchFacts(s);
   renderBytematchHistory(s.history || []);
   renderBytematchRecent(s.recent || []);
@@ -4302,19 +4323,8 @@ function renderBytematchFacts(s) {
   };
   const pct = (k) => Number((s.percent || {})[k] || 0);
   const game = (s.totals || {}).game || {};
-  const sdk = (s.totals || {}).sdk || {};
-  const byBytes = bmState().unit !== "functions";
-  if (byBytes) {
-    share("Our code exact", pct("exact_bytes"),
-      `${fmtBytes(game.exact_bytes)} of the ${fmtBytes(game.bytes)} compiled from our source (excluding XDK libraries and unnamed).`,
-      `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
-  } else {
-    share("Our functions exact", pct("exact_functions"),
-      `${fmtInt(game.exact)} of the ${fmtInt(game.functions)} functions compiled from our source (excluding XDK libraries and unnamed).`,
-      `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
-  }
   share("Fuzzy match", pct("fuzzy_bytes"),
-    "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",
+    `Instruction similarity across our ${fmtBytes(game.bytes)} of code: exact counts 100%, no body counts 0%.`,
     "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions compiled from our source.", "info");
   renderBytematchStatus(s);
 }

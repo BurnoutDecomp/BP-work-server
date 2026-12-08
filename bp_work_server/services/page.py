@@ -903,19 +903,12 @@ def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime)
         edits.text("bytematchStamp", f"x360 {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
     percent = summary.get("percent") or {}
     totals = summary.get("totals") or {}
-    game, sdk = totals.get("game") or {}, totals.get("sdk") or {}
-    edits.html("bytematchFacts", "".join((
-        bytematch_meter(
-            "Our code exact", num(percent.get("exact_bytes")),
-            f"{fmt_bytes(game.get('exact_bytes'))} of the {fmt_bytes(game.get('bytes'))} compiled from our source "
-            "(excluding XDK libraries and unnamed).",
-            f"Our source is the image less the {fmt_int(sdk.get('functions'))} XDK library functions and the unnamed ones."),
-        bytematch_meter(
-            "Fuzzy match", num(percent.get("fuzzy_bytes")),
-            "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",
-            "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions "
-            "compiled from our source.", "info"),
-    )))
+    game = totals.get("game") or {}
+    edits.html("bytematchFacts", bytematch_meter(
+        "Fuzzy match", num(percent.get("fuzzy_bytes")),
+        f"Instruction similarity across our {fmt_bytes(game.get('bytes'))} of code: exact counts 100%, no body counts 0%.",
+        "Each function's instruction similarity to ARTIST's, weighted by its size, over all the functions "
+        "compiled from our source.", "info"))
     render_bytematch_status(edits, summary, now)
 
 

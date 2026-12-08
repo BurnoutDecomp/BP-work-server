@@ -1349,25 +1349,19 @@ main a:not([class]):hover,
    on the right, from the top of the section. */
 .bm-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 28px 40px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 28px 36px;
   align-items: start;
 }
 
 .bm-main {
   display: grid;
-  gap: 28px;
+  gap: 24px;
   min-width: 0;
 }
 
 .bm-intro .metric-total {
-  font-size: 34px;
-}
-
-.bm-unit-controls {
-  display: flex;
-  align-items: center;
-  margin-bottom: 12px;
+  font-size: clamp(24px, 2.2vw, 31px);
 }
 
 /* top-aligned: the ring follows its introduction rather than floating mid-row */
@@ -1384,12 +1378,10 @@ main a:not([class]):hover,
   max-width: 420px;
 }
 
-/* The other shares under the ring, as the license card's slim car-stat bars: our own
-   code/functions exact (excluding XDK and unnamed), and the fuzzy match. Each name and
-   share over its bar, and a line under it saying what it counts. */
+/* Fuzzy similarity across our own code, as a slim car-stat bar. */
 .bm-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 360px);
   gap: 16px 26px;
 }
 

@@ -51,7 +51,7 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=69" />
+    <link rel="stylesheet" href="/static/app.css?v=70" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
     <link rel="stylesheet" href="/static/phone.css?v=5" media="(max-width: 680px)" />
   </head>
@@ -314,34 +314,40 @@
                that matches in its middle; the other shares are bars under it; the
                measurement's own state is one line. -->
           <div class="bm-overview">
-            <div class="bm-main">
-              <div class="bm-intro">
-                <div class="bm-unit-controls">
-                  <div class="b5-filter-group b5-filter-group--paint" id="bytematchUnit" role="group" aria-label="Count by">
-                    <button class="b5-filter" type="button" data-b5-value="bytes" aria-pressed="true">Code bytes</button>
-                    <button class="b5-filter" type="button" data-b5-value="functions" aria-pressed="false">Functions</button>
+            <section class="b5-panel b5-panel--board bm-board" aria-label="Byte-match overview">
+              <div class="b5-panel__header">
+                <div class="b5-filter-group b5-filter-group--paint" id="bytematchScope" role="group" aria-label="Scope">
+                  <button class="b5-filter" type="button" data-b5-value="all" aria-pressed="true">Whole XEX</button>
+                  <button class="b5-filter" type="button" data-b5-value="game" aria-pressed="false">Our code</button>
+                </div>
+                <div class="b5-filter-group b5-filter-group--paint" id="bytematchUnit" role="group" aria-label="Count by">
+                  <button class="b5-filter" type="button" data-b5-value="bytes" aria-pressed="true">Code bytes</button>
+                  <button class="b5-filter" type="button" data-b5-value="functions" aria-pressed="false">Functions</button>
+                </div>
+              </div>
+              <div class="b5-panel__body bm-main">
+                <div class="bm-intro">
+                  <div class="metric-total" id="bytematchCount">&middot;</div>
+                  <p class="vp-intro">The native Xbox 360 tree (b5-decomp <code>x360</code>) compiled with the console's own XDK compiler and compared with the shipped game, function by function. Exact means the same bytes outside the fields the linker fills in, with the same callees and constants. Contributors measure where the XDK is installed; every push to the branch or to the records refreshes this panel.</p>
+                </div>
+                <div class="bm-ring-row">
+                  <div class="b5-ring wp-ring big" id="bytematchRing">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                      <circle class="b5-ring__track" cx="60" cy="60" r="52" />
+                      <g class="ring-segments"></g>
+                    </svg>
+                    <span class="b5-ring__label"><strong id="bytematchPercent">0%</strong> <small id="bytematchUnitLabel">code bytes match</small></span>
+                  </div>
+                  <div class="vp-legend">
+                    <div class="legend" id="bytematchLegend"></div>
+                    <small class="vp-hint" id="bytematchHint">The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.</small>
                   </div>
                 </div>
-                <div class="metric-total" id="bytematchCount">&middot;</div>
-                <p class="vp-intro">The native Xbox 360 tree (b5-decomp <code>x360</code>) compiled with the console's own XDK compiler and compared with the shipped game, function by function. Exact means the same bytes outside the fields the linker fills in, with the same callees and constants. Contributors measure where the XDK is installed; every push to the branch or to the records refreshes this panel.</p>
+                <!-- Fuzzy similarity across our own code, as a slim car-stat bar -->
+                <div class="bm-facts" id="bytematchFacts" role="group" aria-label="Byte-match shares"></div>
+                <p class="bm-status" id="bytematchStatus"></p>
               </div>
-              <div class="bm-ring-row">
-                <div class="b5-ring wp-ring big" id="bytematchRing">
-                  <svg viewBox="0 0 120 120" aria-hidden="true">
-                    <circle class="b5-ring__track" cx="60" cy="60" r="52" />
-                    <g class="ring-segments"></g>
-                  </svg>
-                  <span class="b5-ring__label"><strong id="bytematchPercent">0%</strong> <small id="bytematchUnitLabel">code bytes match</small></span>
-                </div>
-                <div class="vp-legend">
-                  <div class="legend" id="bytematchLegend"></div>
-                  <small class="vp-hint" id="bytematchHint">The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.</small>
-                </div>
-              </div>
-              <!-- the other shares as slim car-stat bars, each with a line saying what it counts -->
-              <div class="bm-facts" id="bytematchFacts" role="group" aria-label="Byte-match shares"></div>
-              <p class="bm-status" id="bytematchStatus"></p>
-            </div>
+            </section>
             <div class="vp-side bm-side">
               <div class="b5-card b5-card--compact vp-block">
                 <h3 class="b5-card__title">Functions over published summaries</h3>
@@ -771,6 +777,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=5" defer></script>
     <script src="/static/x360-tree.js?v=1" defer></script>
-    <script type="module" src="/static/app.js?v=64"></script>
+    <script type="module" src="/static/app.js?v=65"></script>
   </body>
 </html>
