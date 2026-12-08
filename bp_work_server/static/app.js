@@ -4301,23 +4301,16 @@ function renderBytematchFacts(s) {
     host.appendChild(meter);
   };
   const pct = (k) => Number((s.percent || {})[k] || 0);
-  const all = (s.totals || {}).all || {};
   const game = (s.totals || {}).game || {};
   const sdk = (s.totals || {}).sdk || {};
   const byBytes = bmState().unit !== "functions";
   if (byBytes) {
     share("Our code exact", pct("exact_bytes"),
-      `${fmtBytes(game.exact_bytes)} of the ${fmtBytes(game.bytes)} compiled from our source (${pct("exact_functions").toFixed(1)}% of our ${fmtInt(game.functions)} functions).`,
+      `${fmtBytes(game.exact_bytes)} of the ${fmtBytes(game.bytes)} compiled from our source (excluding XDK libraries and unnamed).`,
       `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
-    share("Functions that match", pct("matched_functions"),
-      `Counted by function: ${fmtInt(all.matched)} of ${fmtInt(all.functions)} (${fmtInt(game.exact)} exact + ${fmtInt(sdk.functions)} XDK library).`,
-      `${fmtInt(all.matched)} of ${fmtInt(all.functions)} functions: our exact functions plus XDK library functions.`, "success");
   } else {
-    share("Code that matches", pct("image_bytes"),
-      `Counted by size: ${fmtBytes(all.matched_bytes)} of the game's ${fmtBytes(all.bytes)} of code.`,
-      `${fmtInt(all.matched_bytes)} of ${fmtInt(all.bytes)} bytes of code: our exact functions plus XDK library code.`, "success");
     share("Our functions exact", pct("exact_functions"),
-      `${fmtInt(game.exact)} of the ${fmtInt(game.functions)} functions compiled from our source (${pct("exact_bytes").toFixed(1)}% of their code).`,
+      `${fmtInt(game.exact)} of the ${fmtInt(game.functions)} functions compiled from our source (excluding XDK libraries and unnamed).`,
       `Our source is the image less the ${fmtInt(sdk.functions)} XDK library functions and the unnamed ones.`);
   }
   share("Fuzzy match", pct("fuzzy_bytes"),

@@ -903,19 +903,13 @@ def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime)
         edits.text("bytematchStamp", f"x360 {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
     percent = summary.get("percent") or {}
     totals = summary.get("totals") or {}
-    whole, game, sdk = totals.get("all") or {}, totals.get("game") or {}, totals.get("sdk") or {}
+    game, sdk = totals.get("game") or {}, totals.get("sdk") or {}
     edits.html("bytematchFacts", "".join((
         bytematch_meter(
             "Our code exact", num(percent.get("exact_bytes")),
             f"{fmt_bytes(game.get('exact_bytes'))} of the {fmt_bytes(game.get('bytes'))} compiled from our source "
-            f"({fixed(num(percent.get('exact_functions')))}% of our {fmt_int(game.get('functions'))} functions).",
+            "(excluding XDK libraries and unnamed).",
             f"Our source is the image less the {fmt_int(sdk.get('functions'))} XDK library functions and the unnamed ones."),
-        bytematch_meter(
-            "Functions that match", num(percent.get("matched_functions")),
-            f"Counted by function: {fmt_int(whole.get('matched'))} of {fmt_int(whole.get('functions'))} "
-            f"({fmt_int(game.get('exact'))} exact + {fmt_int(sdk.get('functions'))} XDK library).",
-            f"{fmt_int(whole.get('matched'))} of {fmt_int(whole.get('functions'))} functions: "
-            "our exact functions plus XDK library functions.", "success"),
         bytematch_meter(
             "Fuzzy match", num(percent.get("fuzzy_bytes")),
             "How alike our instructions are to the original, by size: an exact function counts 100%, one with no body 0%.",

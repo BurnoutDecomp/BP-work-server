@@ -224,9 +224,9 @@ def test_byte_matching_is_written_in():
     assert re.search(r'<span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" title="summary built '
                      r'2026-11-22 14:30:44 UTC · cl 14.00.6502">x360 dd72274ead · 29m ago</span>', page)
     assert '<span class="b5-meter__label">Our code exact</span> <span class="b5-meter__value">9.7%</span>' in page
-    assert "768.4 KB of the 7.7 MB compiled from our source (24.3% of our 23,683 functions)." in page
-    assert '<span class="b5-meter__label">Functions that match</span> <span class="b5-meter__value">33.7%</span>' in page
-    assert "Counted by function: 10,624 of 31,503 (5,752 exact + 4,872 XDK library)." in page
+    assert "768.4 KB of the 7.7 MB compiled from our source (excluding XDK libraries and unnamed)." in page
+    assert "Functions that match" not in page
+    assert '<span class="b5-meter__label">Fuzzy match</span> <span class="b5-meter__value">35.6%</span>' in page
     assert "all 3,710 native sources compile</span> · <span" in page
     assert "every record proven at x360 dd72274, 1h ago" in page
     assert "CgsSound::&lt;Prepare&gt;" in page

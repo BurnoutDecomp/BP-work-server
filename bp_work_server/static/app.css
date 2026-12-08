@@ -1384,12 +1384,12 @@ main a:not([class]):hover,
   max-width: 420px;
 }
 
-/* The other shares under the ring, as the license card's slim car-stat bars: the code
-   that matches, our own functions exact, the fuzzy match. Each name and share over
-   its bar, and a line under it saying what it counts. */
+/* The other shares under the ring, as the license card's slim car-stat bars: our own
+   code/functions exact (excluding XDK and unnamed), and the fuzzy match. Each name and
+   share over its bar, and a line under it saying what it counts. */
 .bm-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 26px;
 }
 
