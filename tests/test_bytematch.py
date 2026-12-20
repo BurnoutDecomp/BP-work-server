@@ -144,7 +144,7 @@ def test_map_snapshot_groups_like_the_progress_map(tmp_path):
     units = {u["id"]: u for u in snap["units"]}
     assert units["GameSource/World/A.cpp"]["status"] == "partial"
     assert units["GameSource/World/A.cpp"]["recorded_funcs"] == 1 and units["GameSource/World/A.cpp"]["source"] == "decfigs"
-    assert units["class:BrnGui::B"]["status"] == "missing"
+    assert units["GameSource/Gui/(source group)"]["status"] == "missing"
     assert units["vendor:crt"]["status"] == "sdk"
     bucket = units["unidentified:BURNOUT_X360_ARTIST.XEX"]
     assert bucket["unidentified"] and bucket["status"] == "unnamed"
@@ -159,13 +159,13 @@ def test_map_snapshot_groups_like_the_progress_map(tmp_path):
     assert store.bytematch_map()["units"][0]["functions"] is None
     store.import_workflow(_workflow(tmp_path, "w2", _summary(commit="bbbb" * 10, exact_g=True)))
     assert {u["id"]: u for u in store.bytematch_map()["units"]}["GameSource/World/A.cpp"]["status"] == "matched"
-    assert store.bytematch_functions(tu="class:BrnGui::B")["items"][0]["name"] == "BrnGui::B::Draw"
+    assert store.bytematch_functions(tu="GameSource/Gui/(source group)")["items"][0]["name"] == "BrnGui::B::Draw"
 
 
 def test_the_unassigned_bucket_lists_its_functions(tmp_path):
     summary = _summary()
     # a named function the ledger files under no TU, beside the unnamed one
-    summary["functions"].append(["82400000", "Orphan::Fn", 16, "nonmatching", 50.0, -1, 0, 0, -1])
+    summary["functions"].append(["82400000", "Orphan::Fn", 16, "nonmatching", 50.0, -1, 0, -1, -1])
     store = _store(tmp_path)
     store.import_workflow(_workflow(tmp_path, "w1", summary))
     units = {u["id"]: u for u in store.bytematch_map()["units"]}
@@ -173,6 +173,44 @@ def test_the_unassigned_bucket_lists_its_functions(tmp_path):
     assert units["unassigned"]["function_count"] == 1
     listed = store.bytematch_functions(tu="unassigned")
     assert [f["name"] for f in listed["items"]] == ["Orphan::Fn"] and listed["total"] == 1
+
+
+def test_source_groups_in_map_and_drilldown_preserve_real_tus(tmp_path):
+    summary = _summary()
+    summary["area_names"].append("CRT/Static initializers")
+    summary["functions"] += [
+        ["82400000", "BrnWorld::Run", 16, "exact", 100.0, 0, 0, 1, -1],
+        ["82400010", "CRT::Initialize", 8, "missing", 0.0, -1, 0, 4, -1],
+    ]
+    summary["functions"][3][-1] = -1  # SDK provider with an area and no TU.
+    summary["functions"][4][-2] = 1  # Unnamed entries cannot acquire a source unit.
+    workflow = _workflow(tmp_path, "w1", summary)
+    progress = workflow / "progress"
+    index = json.loads((progress / "tu_index.json").read_text(encoding="utf-8"))
+    index["class:BrnGui::B"] = {"source": "class", "n_funcs": 1, "functions": ["BrnGui::B::Draw"]}
+    (progress / "tu_index.json").write_text(json.dumps(index), encoding="utf-8")
+    (progress / "class_homes.json").write_text(json.dumps({
+        "class:BrnGui::B": "b5-decomp/src/GameSource/Gui/B.cpp",
+    }), encoding="utf-8")
+    store = _store(tmp_path)
+    store.import_workflow(workflow)
+
+    snapshot = store.bytematch_map(include_functions=True)
+    units = {unit["id"]: unit for unit in snapshot["units"]}
+    for key, addresses in {
+        "GameSource/World/A.cpp": {"82100000", "82100040"},
+        "GameSource/World/(source group)": {"82400000"},
+        "CRT/Static initializers/(source group)": {"82400010"},
+        "XDK/libcMT.lib/(source group)": {"82200000"},
+        "class:BrnGui::B": {"82100100"},
+        "unidentified:BURNOUT_X360_ARTIST.XEX": {"82300000"},
+    }.items():
+        listed = store.bytematch_functions(tu=key)
+        assert {item["artist"] for item in units[key]["functions"]} == addresses
+        assert {item["artist"] for item in listed["items"]} == addresses
+    assert "unassigned" not in units
+    assert snapshot["totals"]["funcs"] == 7
+    assert snapshot["totals"]["matched_funcs"] == 3
 
 
 def test_map_route_is_gzipped(tmp_path, monkeypatch):

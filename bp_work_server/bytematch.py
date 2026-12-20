@@ -65,10 +65,26 @@ FUNCTION_SORTS = {"size": "size", "score": "score", "name": "name", "artist": "a
 FILE_SORTS = ("source", "functions", "exact", "nonmatching", "bytes", "exact_bytes", "fuzzy", "measured")
 
 
-# The X360 map's two buckets that are no ledger TU: the console image's unnamed functions,
-# and the named functions the ledger files under no TU.
+# Display units for functions without a usable ledger TU. The path suffix puts
+# an area group under its folder in both the treemap and the server-rendered tree.
 UNIDENTIFIED_UNIT = "unidentified:BURNOUT_X360_ARTIST.XEX"
 UNASSIGNED_UNIT = "unassigned"
+AREA_UNIT_SUFFIX = "/(source group)"
+
+
+def _map_unit_sql(con: sqlite3.Connection) -> str:
+    """Use the same placement rules to draw a map unit and open its function list."""
+    no_home = "tu LIKE 'class:%'"
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tu'").fetchone():
+        no_home += (" AND NOT EXISTS (SELECT 1 FROM tu AS home WHERE home.id=bytematch_func.tu"
+                    " AND NULLIF(home.dest_path, '') IS NOT NULL)")
+    return f"""CASE
+        WHEN status = 'unnamed' THEN '{UNIDENTIFIED_UNIT}'
+        WHEN COALESCE(area, '') NOT IN ('', 'unassigned', 'unnamed', 'classes without a home file')
+             AND (COALESCE(tu, '') IN ('', '{UNASSIGNED_UNIT}') OR ({no_home}))
+        THEN area || '{AREA_UNIT_SUFFIX}'
+        ELSE COALESCE(NULLIF(tu, ''), '{UNASSIGNED_UNIT}')
+    END"""
 
 
 def _revision(doc: dict[str, Any]) -> str:
@@ -237,11 +253,11 @@ def functions(con: sqlite3.Connection, *, q: str | None = None, status: str | No
     if source:
         where.append("source = ?")
         args.append(source)
-    if tu == UNASSIGNED_UNIT:
-        # the map's bucket of named functions the ledger files under no TU
-        where.append("(tu IS NULL OR tu = '') AND status != 'unnamed'")
-    elif tu:
-        where.append("tu = ?")
+    if tu:
+        if tu not in (UNASSIGNED_UNIT, UNIDENTIFIED_UNIT) and not tu.endswith(AREA_UNIT_SUFFIX):
+            where.append("tu = ?")  # Keep the TU index available for file lookups.
+            args.append(tu)
+        where.append(f"({_map_unit_sql(con)}) = ?")
         args.append(tu)
     if stale is not None:
         where.append("stale = ?")
@@ -303,18 +319,18 @@ def unit_state(n: int, exact: int, compiled: int, sdk: int, unidentified: bool) 
 def map_snapshot(con: sqlite3.Connection, include_functions: bool = False) -> dict[str, Any]:
     """The X360 treemap: ledger TUs with byte-match states, the shape /api/progress-map has.
 
-    Units are the ledger's TUs (the X360 universe files each named function under its TU),
-    so the tree groups exactly like the PC progress map. Unnamed functions share one
-    unidentified bucket; named functions the ledger files nowhere share "unassigned".
+    Prefer the ledger's TUs. Source areas group functions without a TU or a class home.
+    Keep the unidentified bucket and the functions for which the ledger has no placement.
     """
     units: dict[str, dict[str, Any]] = {}
     try:
-        rows = con.execute("SELECT artist, name, size, status, score, source, tu FROM bytematch_func "
+        rows = con.execute(f"SELECT artist, name, size, status, score, source, "
+                           f"{_map_unit_sql(con)} AS map_unit FROM bytematch_func "
                            "ORDER BY name, artist").fetchall()
     except sqlite3.OperationalError:
         rows = []
     for r in rows:
-        key = r["tu"] or (UNIDENTIFIED_UNIT if r["status"] == "unnamed" else UNASSIGNED_UNIT)
+        key = r["map_unit"]
         unit = units.get(key)
         if unit is None:
             unit = units[key] = {"id": key, "n": 0, "exact": 0, "compiled": 0, "sdk": 0, "missing": 0,
