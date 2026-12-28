@@ -309,16 +309,17 @@ summary::-webkit-details-marker { display: none; }
 /* The route and its stops always scale as one drawing. */
 .road-layout {
   display: grid;
-  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  grid-template-columns: minmax(292px, 34%) minmax(0, 1fr);
   align-items: start;
   gap: clamp(18px, 2.4vw, 36px);
 }
 .route-map {
   position: sticky;
   top: 112px;
-  width: min(100%, max(260px, (100vh - 128px) * 440 / 620));
+  width: min(100%, max(292px, (100vh - 128px) * 440 / 620));
   justify-self: center;
   aspect-ratio: 440 / 620;
+  container-type: inline-size;
   isolation: isolate;
   filter: drop-shadow(0 10px 24px #0005);
 }
@@ -326,47 +327,121 @@ summary::-webkit-details-marker { display: none; }
   position: absolute;
   inset: 0;
 }
-.route-plan::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("./phase-route.svg") center / contain no-repeat;
+.route-course {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("./phase-route.svg?v=3") center / contain no-repeat;
   clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 32px), calc(100% - 32px) 100%, 0 100%, 0 20px);
 }
-.route-label {
+.route-plan::after {
+  content: "";
   position: absolute;
-  left: 0;
-  top: 12px;
-  display: flex;
-  align-items: center;
-  background: url("./b5-ui/assets/strip-white.png") center / contain no-repeat;
-  color: #201716;
-  font: italic 15px/1.2 var(--font-display);
-  padding: 9px 22px 10px 24px;
-  transform: rotate(1deg);
-  text-transform: uppercase;
+  right: 6%;
+  bottom: 6%;
+  width: 31%;
+  aspect-ratio: 256 / 70;
+  background: url("./b5-ui/assets/wordmark-paradise-city.png") center / contain no-repeat;
+  filter: invert(1);
+  opacity: .42;
   pointer-events: none;
 }
-.compass { position: absolute; width: 10%; right: 4%; top: 3%; color: #ede6d7; pointer-events: none; }
-.route-stop {
+.route-streets {
+  font: 600 11.5px var(--font-head);
+  fill: #bfb9af;
+  stroke: #1d1d1f;
+  stroke-width: 3px;
+  paint-order: stroke;
+  text-anchor: middle;
+  letter-spacing: 1px;
+}
+.route-edge { stroke: #91612e; stroke-width: 7; opacity: .8; }
+.route-line { stroke: #f9b74c; stroke-width: 3; }
+.route-highlight { stroke: #ffe9a4; stroke-width: 5; filter: drop-shadow(0 0 4px #ffae26); }
+.route-stop, .route-checkpoint, .route-finish {
+  position: absolute;
   display: grid;
   place-items: center;
-  position: absolute;
   left: var(--x);
   top: var(--y);
-  width: clamp(38px, 3.25vw, 46px);
-  aspect-ratio: 1;
   transform: translate(-50%, -50%);
+  touch-action: manipulation;
+}
+.route-checkpoint {
+  width: clamp(24px, 7.6cqw, 34px);
+  aspect-ratio: 1;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+.route-checkpoint::before {
+  content: "";
+  width: clamp(10px, 3cqw, 13px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #ffc65b;
+  background: #211a13;
+  box-shadow: 0 0 0 2px #100f10;
+  transition: transform .14s, background-color .14s;
+}
+.route-checkpoint[data-state="Active"]::before {
+  background: #f53c28;
+  border-color: #fff1ca;
+  box-shadow: 0 0 0 3px #8f1914, 0 0 0 5px #ff4f416b;
+}
+.route-checkpoint[data-state="Complete"]::before { background: var(--green); border-color: #dbffce; }
+.route-checkpoint:is(.chosen, :focus-visible)::before {
+  transform: scale(1.35);
+  background: var(--gold);
+  border-color: #fff6db;
+  box-shadow: 0 0 0 2px #241810, 0 0 0 3px var(--gold);
+}
+.route-finish {
+  width: clamp(26px, 8cqw, 36px);
+  transform: translate(-17%, -92%) rotate(-10deg);
+  transform-origin: 17% 92%;
+}
+.route-finish svg { width: 100%; }
+.route-finish:is(:hover, :focus-visible) { filter: drop-shadow(0 0 5px var(--gold)); }
+.route-return { display: none; }
+.route-hint {
+  position: absolute;
+  z-index: 4;
+  width: min(250px, 92%);
+  padding: 10px 13px;
+  border-left: 3px solid var(--gold);
+  background: #141112fa;
+  color: var(--text);
+  box-shadow: 0 4px 14px #0009;
+  font: 14px/1.45 var(--font-body);
+  text-wrap: balance;
+  pointer-events: none;
+}
+.route-hint-head {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 4px;
+  font: 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.compass { transform: rotate(-7deg); position: absolute; width: 10%; right: 4%; top: 3%; color: #ede6d7; pointer-events: none; }
+.route-stop {
+  width: clamp(29px, 10.5cqw, 46px);
+  aspect-ratio: 1;
   color: #fff3d9;
   background: #161519;
   border-radius: 50%;
   border: 2px solid currentColor;
   box-shadow: 0 0 0 4px #131218d1, 0 4px 10px #0009;
-  font: 600 clamp(16px, 1.4vw, 21px)/1 var(--font-head);
+  font: 600 clamp(14px, 4.8cqw, 21px)/1 var(--font-head);
   text-decoration: none;
   transition: background .16s, color .16s, scale .16s;
 }
-.route-stop:first-child { color: #fff; background: #c52a21; }
+.route-stop[href="#phase-1"] { color: #fff; background: #c52a21; }
 .route-stop:is([aria-current], :hover, :focus-visible) {
   background: none;
   color: #21150c;
@@ -476,15 +551,28 @@ summary::-webkit-details-marker { display: none; }
   line-height: 1.55;
 }
 .phase li + li { border-top: 1px solid var(--line-soft); }
+.phase li.checkpoint-focus {
+  background: linear-gradient(90deg, #f8b74520, #f8b74505);
+}
+.phase li.checkpoint-focus::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px -11px;
+  width: 3px;
+  background: var(--gold);
+}
+.phase li.checkpoint-focus:not(.build-step)::before { border-color: var(--gold); background: var(--gold); }
+.phase li[tabindex="-1"]:focus-visible { outline: 1px solid var(--gold); outline-offset: 3px; }
 .phase li::before {
   content: "";
   position: absolute;
   left: 0;
   top: 18px;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--faint);
-  transform: skew(-10deg);
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
 }
 .phase .build-step::before { content: none; }
 .build-step .build-icon { position: absolute; left: -4px; top: 14px; width: 19px; height: 19px; }
@@ -505,11 +593,39 @@ summary::-webkit-details-marker { display: none; }
 }
 @media (max-width: 830px) {
   .road-layout { grid-template-columns: 1fr; }
-  .route-map { position: relative; top: 0; width: min(100%, 525px); aspect-ratio: 620 / 440; }
+  .route-map { position: relative; top: 0; width: min(100%, 380px); }
+  .route-return {
+    display: block;
+    min-height: 38px;
+    margin: 4px 0 -7px;
+    padding: 0;
+    color: var(--gold);
+    background: none;
+    border: 0;
+    font: 11px/1.5 var(--font-mono);
+    text-align: left;
+    cursor: pointer;
+  }
+}
+@media (min-width: 551px) and (max-width: 830px) {
+  .route-stop { width: 38px; font-size: 17px; }
+  .route-checkpoint { width: 29px; }
+  .route-map { width: min(100%, 525px); aspect-ratio: 620 / 440; }
   /* Only rotate the drawing. Keep upright links in the natural tab order. */
-  .route-plan::before { inset: 50% auto auto 50%; width: calc(100% * 440 / 620); aspect-ratio: 440 / 620; transform: translate(-50%,-50%) rotate(-90deg); }
-  .route-stop { left: var(--y); top: calc(100% - var(--x)); width: 36px; }
-  .route-label { top: 2px; font-size: 12px; padding: 6px 16px; }
+  .route-course {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% * 440 / 620);
+    height: auto;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  .route-stop, .route-checkpoint, .route-finish { left: var(--y); top: calc(100% - var(--x)); }
+  .route-plan::after { right: 3%; top: 16%; width: 15%; }
+  .route-streets text { transform: rotate(180deg); }
+  .compass { transform: rotate(-97deg); }
+}
+@media (max-width: 830px) {
   .compass { width: 8%; }
   .phase summary { min-height: 70px; padding-right: 18px; font-size: 18px; }
   .phase ul { padding-block: 4px 10px; }
@@ -695,7 +811,6 @@ summary::-webkit-details-marker { display: none; }
   .wp-hero { gap: 20px; }
 }
 @media (max-width: 370px) {
-  .route-label { display: none; }
   .beta { padding-bottom: 126px; }
   #expandPhases { gap: 5px; font-size: 13px; }
 }

@@ -145,8 +145,8 @@ def build_options(selected: str, progress: dict[str, BuildProgress], *, history:
     return "".join(items)
 
 
-# Positions are in the 440 × 620 viewBox of phase-route.svg.
-STOPS = ((100, 121), (337, 146), (224, 282), (85, 400), (329, 434), (145, 555))
+# Phase signs sit at the start of each leg of the 440 × 620 circuit.
+STOPS = ((109, 104), (344, 143), (241, 231), (386, 318), (162, 461), (74, 380))
 EMBLEMS = ("engine", "platforms", "pc", "expansion", "history", "finish")
 
 
@@ -167,16 +167,18 @@ def roadmap(selected: str, progress: dict[str, BuildProgress]) -> str:
         status = "Active" if active else "Final build" if number == 6 else "Planned"
         opened = " open" if active or number == BUILDS[selected].phase else ""
         rows = []
-        for item in items:
+        for step, item in enumerate(items, 1):
+            anchor = f'id="checkpoint-{number}-{step}" tabindex="-1"'
             if item not in BUILDS:
-                rows.append(f'<li>{escape(item)}</li>')
+                rows.append(f'<li {anchor}>{escape(item)}</li>')
                 continue
             build = BUILDS[item]
             link = "#bytematch" if item == selected else target_url(item)
             state = "Current target" if item == ACTIVE else "Planned"
             icon = progress.get(item, BuildProgress()).icon(item)
             rows.append(
-                f'<li class="build-step{" current" if item == ACTIVE else ""}">'
+                f'<li {anchor} class="build-step{" current" if item == ACTIVE else ""}" '
+                f'data-label="{escape(build.label)}">'
                 f'<a href="{link}">{icon}Byte-match {escape(build.label)}'
                 f'<strong id="step-{item}">{state}</strong><span aria-hidden="true">↗</span></a></li>'
             )

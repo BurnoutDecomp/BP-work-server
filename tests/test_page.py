@@ -557,6 +557,26 @@ def test_reconstruction_is_the_headline_and_pc_is_archived():
     assert ids["roadmap"].start < ids["activity"].start < ids["archive"].start
 
 
+def test_roadmap_has_one_checkpoint_target_per_milestone():
+    from bp_work_server.project import MILESTONES, STOPS
+
+    page = fill_page(template(), {"bytematch": BYTEMATCH}, NOW)
+    ids = template_ids(page)
+    legs = re.findall(r'<path id="(?:leg-\d+|routeReturn)" d="M([^"]+)"', page)
+    assert len(legs) == len(STOPS) + 1
+    for leg, following in zip(legs, legs[1:] + legs[:1]):
+        assert leg.split()[-2:] == following.split()[:2]
+    for phase, (steps, (x, y)) in enumerate(zip(MILESTONES, STOPS, strict=True), 1):
+        # The static phase signs and the SVG used to position the smaller pins must agree.
+        assert f'id="leg-{phase}" d="M{x} {y} ' in page
+        section = ids[f"phase-{phase}"]
+        rows = page[section.open_end:section.close_start]
+        assert re.findall(r'<li id="(checkpoint-\d+-\d+)"', rows) == [
+            f"checkpoint-{phase}-{step}" for step in range(1, len(steps) + 1)
+        ]
+    assert 'class="route-finish" href="#paradise-recombined"' in page
+
+
 def test_matching_page_does_not_request_pc_ledger(tmp_path, monkeypatch):
     client = make_client(tmp_path)
 

@@ -2639,6 +2639,11 @@ function renderHeadlines(s) {
   const status = all.bytes > 0 && all.matched_bytes === all.bytes ? "Complete" : "Active";
   for (const icon of document.querySelectorAll(".build-icon[data-build]")) {
     if (icon.dataset.build !== target || icon.getAttribute("aria-label") === status) continue;
+    const row = icon.closest(".build-step");
+    if (row) {
+      const pin = document.querySelector(`.route-checkpoint[aria-controls="${row.id}"]`);
+      if (pin) pin.dataset.state = status;
+    }
     icon.setAttribute("aria-label", status);
     icon.querySelector("title").textContent = status;
     icon.querySelector("use").setAttribute("href", "#build-" + status.toLowerCase());
@@ -2845,6 +2850,184 @@ function initPhoneLayout() {
 enhance(document.body);
 initPhoneLayout();
 
+// Place one checkpoint for each actual milestone. Distances are measured along
+// the SVG, so a curve, a new task or the landscape layout needs no pin offsets.
+function initRoadmap() {
+  const phases = [...document.querySelectorAll(".phase")];
+  const map = document.querySelector(".route-map");
+  const plan = map.querySelector(".route-plan");
+  const course = map.querySelector(".route-course");
+  const highlight = course.querySelector(".route-highlight");
+  const arrows = course.querySelector(".route-arrows");
+  const hint = map.querySelector(".route-hint");
+  const expand = el("expandPhases");
+  const stacked = window.matchMedia("(max-width: 830px)");
+  const stops = [...plan.querySelectorAll(".route-stop")];
+  const checkpoints = new Map();
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "route-return";
+  let selectedPhase, selectedRow, highlightedRow;
+  back.addEventListener("click", () => {
+    checkpoints.get(selectedRow).focus({ preventScroll: true });
+    map.scrollIntoView({ block: "center" });
+  });
+
+  // Browsing another checkpoint temporarily previews its leg. Leaving returns
+  // to the last explicit selection, even with several phases expanded.
+  function highlightStep(phase, row = null) {
+    hint.hidden = true;
+    highlight.setAttribute("href", "#" + phase.id.replace("phase-", "leg-"));
+    highlightedRow?.classList.remove("checkpoint-focus");
+    checkpoints.get(highlightedRow)?.classList.remove("chosen");
+    highlightedRow = row;
+    row?.classList.add("checkpoint-focus");
+    checkpoints.get(row)?.classList.add("chosen");
+  }
+
+  function clearPreview() {
+    highlightStep(selectedPhase, selectedRow);
+  }
+
+  function selectPhase(phase, row = null) {
+    selectedPhase = phase;
+    selectedRow = row;
+    back.remove();
+    if (row) {
+      back.textContent = "↑ Circuit · " + checkpoints.get(row).dataset.step;
+      row.appendChild(back);
+    }
+    for (const stop of stops) {
+      if (stop.hash === "#" + phase.id) stop.setAttribute("aria-current", "step");
+      else stop.removeAttribute("aria-current");
+    }
+    clearPreview();
+  }
+
+  function describe(pin, heading, label) {
+    hint.replaceChildren(span("route-hint-head", heading), document.createTextNode(label));
+    hint.hidden = false;
+    const rect = pin.getBoundingClientRect(), box = map.getBoundingClientRect();
+    const x = rect.left - box.left + rect.width / 2;
+    const y = rect.top - box.top - hint.offsetHeight - 6;
+    hint.style.left = Math.max(4, Math.min(box.width - hint.offsetWidth - 4, x - hint.offsetWidth / 2)) + "px";
+    hint.style.top = (y >= 0 ? y : rect.bottom - box.top + 6) + "px";
+  }
+
+  function bindPreview(node, show) {
+    node.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") show(); });
+    node.addEventListener("pointerleave", clearPreview);
+    node.addEventListener("focusin", event => { if (event.target.matches(":focus-visible")) show(); });
+    node.addEventListener("focusout", clearPreview);
+  }
+
+  function addCheckpoints(phase, stop, leg, number) {
+    const rows = [...phase.querySelectorAll("li[id]")];
+    const distance = leg.getTotalLength() / (rows.length + 1);
+    const pins = document.createDocumentFragment();
+    const title = "Phase " + String(number).padStart(2, "0");
+    rows.forEach((row, i) => {
+      const point = leg.getPointAtLength(distance * (i + 1));
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = "route-checkpoint";
+      pin.tabIndex = -1;
+      pin.style.setProperty("--x", point.x / course.viewBox.baseVal.width * 100 + "%");
+      pin.style.setProperty("--y", point.y / course.viewBox.baseVal.height * 100 + "%");
+      pin.setAttribute("aria-controls", row.id);
+      checkpoints.set(row, pin);
+      const heading = title + " · Checkpoint " + (i + 1) + " of " + rows.length;
+      pin.dataset.step = title + " · Step " + (i + 1) + "/" + rows.length;
+      const label = row.dataset.label || row.textContent;
+      pin.setAttribute("aria-label", heading + " · " + label);
+      const icon = row.querySelector(".build-icon");
+      if (icon) pin.dataset.state = icon.getAttribute("aria-label");
+      bindPreview(pin, () => {
+        highlightStep(phase, row);
+        const status = row.querySelector("strong")?.textContent;
+        describe(pin, heading, status ? label + " · " + status : label);
+      });
+      bindPreview(row, () => highlightStep(phase, row));
+      pin.addEventListener("click", () => {
+        phase.open = true;
+        selectPhase(phase, row);
+        (row.querySelector("a") || row).focus({ preventScroll: true });
+        if (phase.offsetHeight > window.innerHeight - 120) row.scrollIntoView({ block: "center" });
+        else phase.scrollIntoView({ block: stacked.matches ? "start" : "nearest" });
+      });
+      pins.appendChild(pin);
+    });
+    stop.after(pins);
+
+    // One directional chevron in a clear stretch between two small pins.
+    const d = distance * (Math.floor(rows.length / 2) + .5);
+    const p = leg.getPointAtLength(d), q = leg.getPointAtLength(d + 1);
+    const arrow = document.createElementNS(course.namespaceURI, "path");
+    arrow.setAttribute("d", "M-4 -5 2 0 -4 5");
+    arrow.setAttribute("transform", `translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI})`);
+    arrows.appendChild(arrow);
+    return rows.length;
+  }
+
+  function update() {
+    const allOpen = phases.every(p => p.open);
+    expand.textContent = allOpen ? "Collapse all" : "Expand all";
+    expand.setAttribute("aria-expanded", String(allOpen));
+  }
+  stops.forEach((stop, i) => {
+    const phase = el(stop.hash.slice(1));
+    const leg = el("leg-" + (i + 1));
+    const count = addCheckpoints(phase, stop, leg, i + 1);
+    const summary = phase.querySelector("summary");
+    const title = stop.title;
+    stop.removeAttribute("title");
+    bindPreview(stop, () => {
+      highlightStep(phase);
+      describe(stop, "Phase " + stop.textContent + " · " + count + " checkpoints", title);
+    });
+    bindPreview(summary, () => highlightStep(phase));
+    stop.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      phase.open = true;
+      selectPhase(phase);
+      summary.focus({ preventScroll: true });
+      phase.scrollIntoView({ block: stacked.matches ? "start" : "nearest" });
+    });
+    phase.addEventListener("toggle", () => {
+      if (!phase.open && phase === selectedPhase) selectPhase(phases.findLast(p => p.open) || phases[0]);
+      update();
+    });
+    summary.addEventListener("click", () => selectPhase(phase));
+  });
+
+  // Tab visits the six major signs; arrows traverse every intermediate stop.
+  const markers = [...plan.querySelectorAll("a, button")];
+  plan.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      clearPreview();
+      return;
+    }
+    const i = markers.indexOf(event.target);
+    if (i < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+    const next = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1,
+      Home: 0, End: markers.length - 1 }[event.key];
+    if (next == null) return;
+    event.preventDefault();
+    markers[(next + markers.length) % markers.length].focus();
+  });
+  window.addEventListener("resize", clearPreview);
+  expand.hidden = false;
+  expand.addEventListener("click", () => {
+    const open = !phases.every(p => p.open);
+    for (const phase of phases) phase.open = open;
+    update();
+  });
+  selectPhase(phases.findLast(p => p.open) || phases[0]);
+  update();
+  return selectPhase;
+}
+
 function initProject() {
   for (const chooser of document.querySelectorAll(".target-chooser")) {
     chooser.addEventListener("toggle", () => {
@@ -2866,52 +3049,7 @@ function initProject() {
       }
     });
   }
-  const phases = [...document.querySelectorAll(".phase")];
-  const expand = el("expandPhases");
-  expand.hidden = false;
-  const stops = [...document.querySelectorAll(".route-stop")];
-  let selectedPhase;
-  const markPhase = (phase) => {
-    selectedPhase = phase;
-    for (const stop of stops) {
-      if (stop.hash === "#" + phase.id) stop.setAttribute("aria-current", "step");
-      else stop.removeAttribute("aria-current");
-    }
-  };
-  const update = () => {
-    const allOpen = phases.every(p => p.open);
-    expand.textContent = allOpen ? "Collapse all" : "Expand all";
-    expand.setAttribute("aria-expanded", String(allOpen));
-  };
-  for (const stop of stops) {
-    const phase = el(stop.hash.slice(1));
-    stop.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      phase.open = true;
-      markPhase(phase);
-      phase.querySelector("summary").focus({ preventScroll: true });
-      const stacked = window.matchMedia("(max-width: 830px)").matches;
-      phase.scrollIntoView({ block: stacked ? "start" : "nearest" });
-    });
-  }
-  expand.addEventListener("click", () => {
-    const open = !phases.every(p => p.open);
-    for (const phase of phases) phase.open = open;
-    update();
-  });
-  for (const phase of phases) {
-    phase.addEventListener("toggle", () => {
-      if (!phase.open && phase === selectedPhase) {
-        markPhase(phases.findLast(p => p.open) || phases[0]);
-      }
-      update();
-    });
-    phase.addEventListener("focusin", () => markPhase(phase));
-    phase.querySelector("summary").addEventListener("click", () => markPhase(phase));
-  }
-  markPhase(phases.findLast(p => p.open) || phases[0]);
-  update();
+  const markPhase = initRoadmap();
   const legacy = el("legacy");
   function showArchive() {
     if (!legacy.open) return;
@@ -2935,6 +3073,7 @@ function initProject() {
     if (!node) return;
     if (location.hash === "#frankenstein") node.scrollIntoView();
     if (node.classList.contains("phase")) markPhase(node);
+    if (node.id.startsWith("checkpoint-")) markPhase(node.closest(".phase"), node);
     const section = node.closest("details");
     if (section) {
       if (legacy.contains(section)) legacy.open = true;

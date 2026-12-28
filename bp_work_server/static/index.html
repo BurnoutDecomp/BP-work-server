@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="/static/app.css?v=78" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
     <link rel="stylesheet" href="/static/phone.css?v=9" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=14" />
+    <link rel="stylesheet" href="/static/project.css?v=16" />
     <link rel="stylesheet" href="/static/controls.css?v=5" />
   </head>
   <body class="b5-page">
@@ -408,13 +408,46 @@
           <button class="road-link" type="button" id="expandPhases" aria-controls="phases" hidden>Expand all</button>
         </div>
         <div class="road-layout">
-          <nav class="route-map" aria-label="Roadmap phase selection">
-            <div class="route-plan"><!-- route stops --></div>
-            <span class="route-label" aria-hidden="true">Select phase</span>
+          <nav class="route-map" aria-label="Paradise City roadmap phases and checkpoints" aria-describedby="routeHelp">
+            <span class="b5-sr-only" id="routeHelp">Use the arrow keys to move between checkpoints and Enter to show a task.</span>
+            <div class="route-plan">
+              <svg class="route-course" viewBox="0 0 440 620" fill="none" stroke="#0c0d0f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <!-- Artist street junctions 119, 7, 191, 1, 127 and 24. Return to East Crawford at 107.
+                     The course and the roads in phase-route.svg use the same world projection. -->
+                <g class="route-streets">
+                  <g transform="translate(224 183) rotate(-7)"><text y="3.5">7TH ST</text></g>
+                  <g transform="translate(301 300) rotate(-21)"><text y="3.5">ANDERSEN ST</text></g>
+                  <g transform="translate(159 370) rotate(-6)"><text y="3.5">2ND ST</text></g>
+                </g>
+                <g id="routeTrack">
+                  <path id="leg-1" d="M109 104 129 96 140 85 164 74 167 75 188 72 206 73 209 71 228 78 272 74 277 75 288 83 299 87 325 85 332 86 334 88 336 90 344 143"/>
+                  <path id="leg-2" d="M344 143 345 145 385 161 392 160 395 161 400 204 400 212 390 224 388 234 390 243 388 246 320 253 314 255 313 246 307 235 267 239 256 234 241 231"/>
+                  <path id="leg-3" d="M241 231 219 229 206 230 192 234 184 238 152 242 141 248 132 257 126 269 117 305 118 309 128 310 149 317 195 325 225 327 235 329 276 331 282 330 339 324 378 317 386 318"/>
+                  <path id="leg-4" d="M386 318 390 328 394 332 399 343 402 378 402 385 397 397 391 401 339 407 280 406 279 410 281 426 280 431 203 440 193 443 189 446 163 459 162 461"/>
+                  <path id="leg-5" d="M162 461 164 471 162 483 144 498 136 517 128 525 91 541 89 539 85 512 77 492 59 488 49 483 48 480 51 477 68 426 72 408 72 392 74 380"/>
+                  <path id="leg-6" d="M74 380 71 360 67 356 62 354 58 331 54 328 47 314 44 294 45 289 48 286 53 276 55 252 51 235 49 201 43 181 42 142 38 112"/>
+                </g>
+                <path id="routeReturn" d="M38 112 109 104"/>
+                <use href="#routeReturn" stroke="#efd3a1" stroke-width="3" stroke-dasharray="3 7"/>
+                <use href="#routeTrack" class="route-edge"/>
+                <use href="#routeTrack" class="route-line"/>
+                <use href="#leg-1" class="route-highlight"/>
+                <g class="route-arrows" stroke="#fff6d8" stroke-width="3"></g>
+              </svg>
+              <!-- route stops -->
+              <a class="route-finish" href="#paradise-recombined" aria-label="Finish · Paradise Recombined" style="--x:8.636%;--y:18.065%">
+                <svg viewBox="0 0 36 38" aria-hidden="true">
+                  <path d="M6 35V5C15 -1 21 9 33 4V22C21 27 15 17 6 23" stroke="#0e0e0f" stroke-width="5"/>
+                  <path d="M6 35V5C15 -1 21 9 33 4V22C21 27 15 17 6 23" fill="#141416" stroke="#fff5df" stroke-width="2"/>
+                  <path fill="#fff5df" d="M6 5Q9 3 13 3.5v6Q9 9 6 11zm7 4.5 7 1.5v6l-7-1.5zm7-4.5 7 1v6l-7-1zm7 7 6-2v6l-6 2zM6 17l7-1.5v6L6 23zm14 0 7 1v6l-7-1z"/>
+                </svg>
+              </a>
+            </div>
+            <div class="route-hint" hidden aria-hidden="true"></div>
             <svg class="compass" viewBox="0 0 44 44" aria-hidden="true">
               <circle cx="22" cy="22" r="17" stroke="currentColor" fill="none"/>
               <path d="M22 0v9m0 26v9M0 22h9m26 0h9" stroke="currentColor"/>
-              <path d="m29 7-1 18-13 12 1-18z" fill="#ffcc58"/><path d="m15 37 1-18 12 6z" fill="#fff4dd"/>
+              <path d="M22 5 29 22 22 39 15 22Z" fill="#ffcc58"/><path d="M22 39 15 22H29Z" fill="#fff4dd"/>
             </svg>
           </nav>
           <div class="phases" id="phases"></div>
@@ -896,6 +929,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=6" defer></script>
     <script src="/static/x360-tree.js?v=2" defer></script>
-    <script type="module" src="/static/app.js?v=78"></script>
+    <script type="module" src="/static/app.js?v=79"></script>
   </body>
 </html>
