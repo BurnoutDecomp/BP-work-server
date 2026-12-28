@@ -112,12 +112,8 @@ html:has(.b5-site-header) {
   padding: 2px 9px 2px 2px;
 }
 
-.wp-license-chip .b5-license-chip__class {
-  min-width: 30px;
-  height: 24px;
-  padding-inline: 6px;
-}
-
+.wp-license-chip .license-face { flex-basis: 34px; }
+.wp-license-chip .license-toggle { width: 10px; }
 .wp-license-chip .b5-license-chip__value {
   font-size: 11px;
 }

@@ -56,10 +56,10 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=78" />
+    <link rel="stylesheet" href="/static/app.css?v=80" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=9" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=17" />
+    <link rel="stylesheet" href="/static/phone.css?v=10" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/project.css?v=18" />
     <link rel="stylesheet" href="/static/controls.css?v=5" />
   </head>
   <body class="b5-page">
@@ -85,10 +85,12 @@
         <span>BURNOUTDECOMP<span class="b5-brand__subtitle">BURNOUT PARADISE</span></span>
       </a>
       <!-- The license chip appears after the headline progress has scrolled away. -->
-      <button class="b5-license-chip wp-license-chip" id="licenseChip" type="button" popovertarget="licenseCard" aria-expanded="false" data-b5-reveal>
-        <span class="b5-license-chip__class" id="licenseChipClass">L</span>
+      <button class="b5-license-chip wp-license-chip" id="licenseChip" type="button" popovertarget="licenseCard" aria-expanded="false" data-b5-reveal data-rank="L">
+        <span class="license-face" aria-hidden="true"></span>
+        <span class="license-grade" id="licenseChipClass" aria-hidden="true">L</span>
         <span class="b5-license-chip__rank" id="licenseChipRank">Learner's permit</span>
         <span class="b5-license-chip__value" id="licenseChipValue">—</span><span class="b5-sr-only"> of catalogued code bytes matched</span>
+        <svg class="license-toggle" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       </button>
       <nav class="b5-site-nav" aria-label="Main navigation">
         <a href="#overview" aria-current="location"><span>01</span> Overview</a>
@@ -100,21 +102,22 @@
     </header>
 
     <!-- The license always follows the target's matched code bytes. -->
-    <article class="b5-license wp-license-card" id="licenseCard" popover aria-labelledby="licenseRank">
-      <div class="b5-license__head">
-        <div>
-          <div class="b5-license__kicker">Paradise City · Decomp license</div>
-          <h2 class="b5-license__rank" id="licenseRank">Learner's permit</h2>
-        </div>
-        <span class="b5-license__class" id="licenseClass" aria-hidden="true">L</span>
+    <article class="wp-license-card" id="licenseCard" popover aria-labelledby="licenseRank" data-rank="L">
+      <div class="license-face">
+        <h2 class="license-rank" id="licenseRank">Learner's permit</h2>
+        <span class="license-holder" id="licenseHolder">Artist Breaker · Xbox 360</span>
+        <span class="license-number" id="licenseNumber" title="The b5-decomp commit measured for this build">No. —</span>
       </div>
-      <p class="b5-license__next" id="licenseNext">Awaiting a published measurement.</p>
-      <div class="b5-license__stats">
+      <div class="license-stats">
           <div class="b5-meter" id="meterMatch" data-tone="success" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Code bytes matched"><span class="b5-meter__label">Code bytes matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
           <div class="b5-meter" id="meterFuncs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Functions matched"><span class="b5-meter__label">Functions matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
           <div class="b5-meter" id="meterBuild" data-tone="info" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Sources compiled"><span class="b5-meter__label">Sources compiled</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
       </div>
-      <div class="b5-license__stamp"><span>Valid in Paradise City</span> <span id="licenseNumber" title="The b5-decomp commit measured for this build">No. —</span></div>
+      <div class="license-goal">
+        <div id="licenseUpgrade" hidden>Next license upgrade in <strong id="licenseGap"></strong></div>
+        <span id="licenseNext">Awaiting a published measurement.</span>
+        <span id="licenseRemaining"></span>
+      </div>
     </article>
 
     <main class="wp-main" data-b5-density="compact">
@@ -934,6 +937,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=6" defer></script>
     <script src="/static/x360-tree.js?v=2" defer></script>
-    <script type="module" src="/static/app.js?v=79"></script>
+    <script type="module" src="/static/app.js?v=81"></script>
   </body>
 </html>

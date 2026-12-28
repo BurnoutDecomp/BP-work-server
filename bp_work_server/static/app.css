@@ -62,25 +62,234 @@ html {
 
 /* ---------- The license chip and card, the news ticker ---------- */
 
-/* Beside the brand; under 1150 px the badge and figure alone, the rank still in the
-   button's name. */
+/* The Artist B5LICENSERANK0–5 and B5LICENSEELITE texture sheets have different
+   layouts. Show only the license face, both in the header and at full size. */
+[data-rank="L"] { --license-art: url("./licenses/learner.webp") 0 0 / 224.56% auto; }
+[data-rank="D"] { --license-art: url("./licenses/d.webp") 0 0 / 224.56% auto; }
+[data-rank="C"] { --license-art: url("./licenses/c.webp") 28.57% 0 / 112.28% auto; }
+[data-rank="B"] { --license-art: url("./licenses/b.webp") 0 37.25% / 224.56% auto; }
+[data-rank="A"] { --license-art: url("./licenses/a.webp") 0 2% / 112.28% auto; }
+[data-rank="B5"] { --license-art: url("./licenses/burnout.webp") 56% 0 / 109.4% auto; }
+[data-rank="Elite"] { --license-art: url("./licenses/elite.webp") 56% 0 / 109.4% auto; }
+.license-face {
+  display: block;
+  position: relative;
+  aspect-ratio: 456 / 308;
+  background: var(--license-art) no-repeat;
+  filter: drop-shadow(0 3px 4px #0009);
+}
 .wp-license-chip {
   margin-right: auto;
+  padding: 4px 11px 4px 6px;
+  gap: 10px;
+  background: #191617;
+  border-color: #4a3b33;
+  border-radius: 3px;
+  min-height: 42px;
 }
+.wp-license-chip:is(:hover, [aria-expanded="true"]) { border-color: var(--gold); }
+.wp-license-chip:focus-visible { outline-offset: 2px; }
+.wp-license-chip .license-face {
+  flex: 0 0 47px;
+  transform: rotate(-5deg);
+}
+.license-grade { display: none; }
+.wp-license-chip .b5-license-chip__value {
+  font-size: 13px;
+  font-weight: bold;
+}
+.license-toggle {
+  color: var(--gold);
+  transition: transform .16s ease;
+}
+.wp-license-chip[aria-expanded="true"] .license-toggle { transform: rotate(180deg); }
 
-/* The card opens under the chip (app.js places it), over the page. */
+/* Stay inside the viewport even in a short landscape window. */
 .wp-license-card {
+  --license-width: min(390px, 100% - 24px);
   position: fixed;
   inset: auto;
-  top: var(--license-top, 116px);
-  left: var(--license-left, 16px);
-  width: min(352px, calc(100vw - 32px));
+  top: var(--license-top, 94px);
+  left: clamp(12px, var(--license-left, 12px), 100% - var(--license-width) - 12px);
+  width: var(--license-width);
+  max-height: calc(100dvh - var(--license-top, 94px) - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
   margin: 0;
-  color: var(--b5-color-text);
-  box-shadow: 0 22px 60px #000000d9, 8px 12px 0 #08070766;
+  padding: 10px 12px 0;
+  color: var(--text);
+  background: linear-gradient(#292526, #161314 62%, #110f0f);
+  border: 1px solid #554740;
+  border-radius: 7px;
+  box-shadow: 0 16px 51px #000c, 0 3px 10px #0009;
   opacity: 1;
   transform: none;
   transition: opacity 0.2s ease, transform 0.2s ease, overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+}
+
+/* Place the live type in the printed fields. Portrait and serial number move
+   from the right to the left on the learner's permit and A-class license. */
+.wp-license-card .license-face {
+  container-type: inline-size;
+  color: #14161c;
+}
+.wp-license-card .license-face::after {
+  content: "";
+  position: absolute;
+  top: 54%;
+  right: 7%;
+  width: 23%;
+  aspect-ratio: 1;
+  background: url("./b5-ui/assets/seal-paradise-city.png") center / contain no-repeat;
+  opacity: .9;
+}
+[data-rank="D"] .license-face::after {
+  border-radius: 50%;
+  background-color: #e4e6e5ad;
+}
+.license-rank, .license-holder, .license-number {
+  position: absolute;
+  left: 7%;
+  width: 56%;
+  margin: 0;
+  text-align: center;
+  transform: translateY(-50%);
+}
+.license-rank {
+  top: 59%;
+  font: 700 6cqw/1 var(--font-head);
+  letter-spacing: .13cqw;
+  text-transform: uppercase;
+}
+.license-holder {
+  top: 71%;
+  font: 600 4.1cqw/1.1 var(--font-head);
+  text-wrap: balance;
+}
+:is([data-rank="L"], [data-rank="D"], [data-rank="C"], [data-rank="B"]) :is(.license-holder, .license-rank) {
+  text-shadow: 0 1px 2px #fff9, 0 0 6px #fff9;
+}
+.license-number {
+  top: 86.8%;
+  font: 700 4cqw/1 var(--font-mono);
+  letter-spacing: .19cqw;
+  color: #18181c;
+}
+[data-rank="B"] :is(.license-rank, .license-holder, .license-number) { left: 4%; }
+[data-rank="D"] :is(.license-rank, .license-holder, .license-number) { left: 5%; }
+:is([data-rank="A"], [data-rank="L"]) .license-face::after { left: 9%; right: auto; }
+:is([data-rank="A"], [data-rank="L"]) :is(.license-rank, .license-holder, .license-number) { left: 40%; }
+[data-rank="A"] .license-rank {
+  left: 6%;
+  top: 43.5%;
+  width: auto;
+  font: italic 7cqw/1 var(--font-display);
+  color: #090f20;
+}
+[data-rank="A"] .license-face::after { filter: invert(1); }
+[data-rank="A"] .license-number { top: 88%; }
+[data-rank="A"] .license-holder {
+  top: 73%;
+  color: white;
+  text-shadow: 0 1px 3px #000, 1px 1px 1px #000;
+}
+[data-rank="L"] .license-holder { top: 70%; }
+[data-rank="L"] .license-number { top: 85.5%; }
+/* The last two plates already have their class name and seal printed on them. */
+:is([data-rank="B5"], [data-rank="Elite"]) .license-face::after { display: none; }
+:is([data-rank="B5"], [data-rank="Elite"]) .license-rank { clip-path: inset(50%); }
+:is([data-rank="B5"], [data-rank="Elite"]) :is(.license-holder, .license-number) {
+  left: 5%;
+  width: 90%;
+  color: white;
+  text-shadow: 0 2px 3px #000, 0 0 6px #000;
+}
+:is([data-rank="B5"], [data-rank="Elite"]) .license-holder { top: 73%; font-size: 5cqw; }
+:is([data-rank="B5"], [data-rank="Elite"]) .license-number { top: 84%; font-size: 3.6cqw; }
+
+.license-stats {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  gap: 12px;
+  margin: 15px 6px 17px;
+}
+.license-stats .b5-meter {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.license-stats .b5-meter__label {
+  color: var(--text);
+  font: 500 14px/1.25 var(--font-head);
+  letter-spacing: .15px;
+}
+.license-stats .b5-meter__bar {
+  grid-column: 2;
+  grid-row: 1;
+  height: 10px;
+}
+.license-stats .b5-meter__value {
+  text-align: right;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--b5-meter-color, var(--gold));
+}
+.license-goal {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding: 13px 18px;
+  margin-inline: -12px;
+  border-top: 1px solid #41352d;
+  background: #241e19;
+}
+#licenseUpgrade, #licenseNext {
+  font: italic 16px/1.3 var(--font-display);
+  color: var(--gold);
+  text-transform: uppercase;
+}
+#licenseUpgrade {
+  flex-basis: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 17px;
+}
+#licenseGap { font: italic 22px/1.15 var(--font-display); }
+#licenseUpgrade:not([hidden]) ~ #licenseNext {
+  font: 500 clamp(12px, 4.75cqw, 14px)/1.4 var(--font-head);
+  color: var(--text);
+  text-transform: none;
+}
+#licenseRemaining { font: clamp(11px, 4cqw, 12px)/1.5 var(--font-mono); }
+#licenseRemaining:empty { display: none; }
+@media (min-width: 740px) and (max-width: 1150px), (min-width: 360px) and (max-width: 680px) {
+  .license-grade { display: block; font: italic 17px/1 var(--font-display); text-transform: uppercase; }
+}
+@media (max-width: 390px) {
+  .license-stats { margin-inline: 1px; column-gap: 9px; }
+  .license-stats .b5-meter__label { font-size: 12.5px; }
+  .license-stats .b5-meter__value { font-size: 12px; }
+  .license-goal { padding: 11px 13px; }
+}
+@media (min-width: 540px) and (max-height: 530px) {
+  .wp-license-card:popover-open {
+    --license-width: min(708px, 100% - 24px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 16px;
+    align-items: center;
+    padding-block: 10px;
+  }
+  .wp-license-card .license-face { grid-row: 1 / 3; width: 100%; }
+  .license-stats { margin: 8px 0 14px; column-gap: 8px; }
+  .license-stats .b5-meter__label { font-size: 13px; }
+  .license-goal { padding: 10px 0 4px; margin: 0; background: none; }
 }
 
 @starting-style {
@@ -96,7 +305,7 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wp-license-card {
+  .wp-license-card, .license-toggle {
     transition: none;
   }
 }

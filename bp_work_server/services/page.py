@@ -497,13 +497,19 @@ def render_headlines(edits: Edits, summary: dict, key: str, now: datetime) -> No
     share = matched / size * 100 if size else 0
     rank = next(r for r in reversed(LICENSE_RANKS) if share >= r[0])
     upcoming = next((r for r in LICENSE_RANKS if r[0] > share), None)
-    for target, text in (("licenseRank", rank[1]), ("licenseClass", rank[2]),
-                         ("licenseChipRank", rank[1]), ("licenseChipClass", rank[2])):
-        edits.text(target, text)
-    if upcoming:
+    for element in ("licenseCard", "licenseChip"):
+        edits.attr(element, "data-rank", rank[2])
+    edits.text("licenseRank", rank[1])
+    edits.text("licenseChipRank", rank[1])
+    edits.text("licenseChipClass", rank[2])
+    if upcoming and size > 0:
+        gap = (upcoming[0] * size - 100 * matched) / size
+        edits.attr("licenseUpgrade", "hidden", None)
+        edits.text("licenseGap", "<0.01%" if gap < 0.01 else f"{fixed(gap, 2)}%")
         needed = math.ceil(upcoming[0] * size / 100) - matched
-        edits.text("licenseNext", f"{upcoming[1]} at {upcoming[0]}% · {fmt_int(needed)} bytes to go")
-    else:
+        edits.text("licenseNext", f"{upcoming[1]} at {upcoming[0]}%")
+        edits.text("licenseRemaining", f"{fmt_int(needed)} {'byte' if needed == 1 else 'bytes'} to go")
+    elif not upcoming:
         edits.text("licenseNext", "Every catalogued code byte matches.")
     render_ticker(edits, summary.get("recent", []), now)
 
@@ -520,6 +526,7 @@ def render_project(edits: Edits, key: str, summary: dict | None,
     edits.text("targetPlatform", build.platform)
     edits.text("historyTarget", build.label)
     edits.text("matchingLabel", build.label)
+    edits.text("licenseHolder", build.label)
     for other, progress in targets.items():
         if other != key and progress.percent is not None:
             edits.text(f"step-{other}", f"{fixed(progress.percent, 2)}% matched")

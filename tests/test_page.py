@@ -573,6 +573,36 @@ def test_reconstruction_is_the_headline_and_pc_is_archived():
     assert ids["roadmap"].start < ids["activity"].start < ids["archive"].start
 
 
+@pytest.mark.parametrize(("matched", "rank", "gap", "remaining"), [
+    (0, "L", "20.00%", "200,000 bytes to go"),
+    (200_000, "D", "20.00%", "200,000 bytes to go"),
+    (400_000, "C", "20.00%", "200,000 bytes to go"),
+    (600_000, "B", "20.00%", "200,000 bytes to go"),
+    (800_000, "A", "15.00%", "150,000 bytes to go"),
+    (929_300, "A", "2.07%", "20,700 bytes to go"),
+    (949_900, "A", "0.01%", "100 bytes to go"),
+    (949_999, "A", "&lt;0.01%", "1 byte to go"),  # The headline already rounds to 95.00%.
+    (950_000, "B5", "5.00%", "50,000 bytes to go"),
+    (1_000_000, "Elite", "", ""),
+])
+def test_license_art_and_next_rank_follow_exact_byte_counts(matched, rank, gap, remaining):
+    totals = BYTEMATCH["totals"]
+    whole = dict(totals["all"], bytes=1_000_000, matched_bytes=matched)
+    summary = dict(BYTEMATCH, totals=dict(totals, all=whole),
+                   percent=dict(BYTEMATCH["percent"], image_bytes=matched / 10_000))
+    page = fill_page(template(), {"bytematch": summary, "target": "v16-ps3"}, NOW)
+    ids = template_ids(page)
+    for element in ("licenseCard", "licenseChip"):
+        node = ids[element]
+        assert f'data-rank="{rank}"' in page[node.start:node.open_end]
+    assert 'id="licenseHolder">Version 1.6 · PlayStation 3</span>' in page
+    upgrade = ids["licenseUpgrade"]
+    assert ("hidden" in page[upgrade.start:upgrade.open_end]) == (rank == "Elite")
+    assert f'Next license upgrade in <strong id="licenseGap">{gap}</strong>' in page
+    assert f'id="licenseRemaining">{remaining}</span>' in page
+    assert ("Every catalogued code byte matches." in page) == (rank == "Elite")
+
+
 def test_roadmap_has_one_checkpoint_target_per_milestone():
     from bp_work_server.project import MILESTONES, STOPS
 

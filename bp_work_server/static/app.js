@@ -2686,9 +2686,9 @@ function initLicenseChip() {
   window.addEventListener("scroll", schedule, { passive: true });
   const place = () => {
     const box = chip.getBoundingClientRect();
-    const width = Math.min(352, window.innerWidth - 32);
-    card.style.setProperty("--license-top", `${Math.round(box.bottom + 12)}px`);
-    card.style.setProperty("--license-left", `${Math.round(Math.max(16, Math.min(box.left, window.innerWidth - width - 16)))}px`);
+    const top = header ? header.getBoundingClientRect().bottom : box.bottom + 12;
+    card.style.setProperty("--license-top", `${Math.round(top + 4)}px`);
+    card.style.setProperty("--license-left", `${Math.round(box.left)}px`);
   };
   card.addEventListener("beforetoggle", (event) => {
     if (event.newState !== "open") return;
@@ -2708,15 +2708,21 @@ function renderLicense(complete, bytes, sourceCommit) {
   const pct = bytes ? (complete / bytes) * 100 : 0;
   const rank = [...LICENSE_RANKS].reverse().find((r) => pct >= r.min) || LICENSE_RANKS[0];
   const next = LICENSE_RANKS.find((r) => r.min > pct);
+  for (const id of ["licenseCard", "licenseChip"]) el(id).dataset.rank = rank.badge;
   text("licenseRank", rank.name);
-  text("licenseClass", rank.badge);
   text("licenseChipRank", rank.name);
   text("licenseChipClass", rank.badge);
-  if (next) {
+  el("licenseUpgrade").hidden = !next || !bytes;
+  if (next && bytes) {
+    const gap = (next.min * bytes - 100 * complete) / bytes;
+    text("licenseGap", gap < 0.01 ? "<0.01%" : gap.toFixed(2) + "%");
     const needed = Math.max(0, Math.ceil(next.min * bytes / 100) - complete);
-    text("licenseNext", `${next.name} at ${next.min}% · ${fmtInt(needed)} bytes to go`);
+    text("licenseNext", `${next.name} at ${next.min}%`);
+    text("licenseRemaining", `${fmtInt(needed)} ${needed === 1 ? "byte" : "bytes"} to go`);
   } else {
-    text("licenseNext", "Every catalogued code byte matches.");
+    text("licenseGap", "");
+    text("licenseNext", bytes ? "Every catalogued code byte matches." : "Awaiting a published measurement.");
+    text("licenseRemaining", "");
   }
   text("licenseNumber", sourceCommit ? `No. ${String(sourceCommit).slice(0, 10)}` : "No. —");
 }
