@@ -26,7 +26,7 @@
     unrecorded: "Named, unrecorded", unidentified: "Unidentified",
     linked: "Linked source", unlinked: "Not included",
     bm_exact: "Exact", bm_close: "Close (90%+)", bm_nonmatching: "Compiled, not matching",
-    bm_missing: "No compiled body", bm_sdk: "XDK library", bm_unnamed: "Not yet named",
+    bm_missing: "No compiled body", bm_sdk: "SDK library", bm_unnamed: "Not yet named",
     bm_matched: "Every function matches", bm_partial: "Some functions match", bm_compiled: "Compiled, none match",
   };
   const X360_MODES = new Set(["x360tus", "x360funcs"]);
@@ -153,18 +153,18 @@
     const data = node.data;
     if (data.kind === "function") {
       const state = data.status === "nonmatching" ? `not matching, ${Number(data.score || 0).toFixed(1)}% fuzzy`
-        : data.status === "missing" ? "no compiled body" : data.status === "sdk" ? "provided by an XDK library"
+        : data.status === "missing" ? "no compiled body" : data.status === "sdk" ? "provided by an SDK library"
         : data.status === "unnamed" ? "not yet named" : "exact";
       const where = data.source ? data.source : data.unidentified ? "Console image" : data.tuId;
       return { type: data.unidentified ? "Unnamed function" : "Function", name: data.name,
-        meta: `${state} \u00b7 ARTIST ${data.artist || "?"} \u00b7 ${number(data.size)} bytes \u00b7 ${where}` };
+        meta: `${state} \u00b7 Address ${data.artist || "?"} \u00b7 ${number(data.size)} bytes \u00b7 ${where}` };
     }
     if (data.kind === "unit") {
       const unit = data.unit;
-      // matched = exact from our source + provided by an XDK library; then what is left
+      // matched = exact from our source + provided by an SDK library; then what is left
       const parts = [`${number(unit.recorded_funcs)} of ${number(unit.function_count)} functions match`];
       const detail = [];
-      if (unit.sdk_funcs) detail.push(`${number(unit.sdk_funcs)} XDK library`);
+      if (unit.sdk_funcs) detail.push(`${number(unit.sdk_funcs)} SDK library`);
       if (unit.exact_funcs ?? unit.recorded_funcs) detail.push(`${number(unit.exact_funcs ?? unit.recorded_funcs)} exact`);
       if (detail.length) parts[0] += ` (${detail.join(", ")})`;
       if (unit.nonmatching_funcs) parts.push(`${number(unit.nonmatching_funcs)} not matching`);
@@ -321,9 +321,9 @@
       const unitMode = !FUNCTION_MODES.has(this.mode);
       this.options.onSummary(this.summary, this.mode);
       this.$("mapExplanation").textContent = this.mode === "x360tus"
-        ? "One tile = one translation unit of the ledger. Area = its function count; color = how much of it matches ARTIST byte for byte (exact from our source, or linked from the XDK)."
+        ? "One tile = one translation unit of the ledger. Area = its function count; color = how much of it matches the original byte for byte (exact from our source, or linked from the SDK)."
         : this.mode === "x360funcs"
-        ? `One tile = one ARTIST function. Equal weight; color = its byte-match state. Close means a fuzzy score of ${CLOSE_SCORE}% or more.`
+        ? `One tile = one original function. Equal weight; color = its byte-match state. Close means a fuzzy score of ${CLOSE_SCORE}% or more.`
         : unitMode
         ? "One tile = one translation unit. Area = tracked function count; headline percentages count units." +
           (this.mode === "linked" ? " Purple means a confirmed external provider is included in the PC build inputs." : "")

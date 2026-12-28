@@ -213,6 +213,22 @@ def points(con: sqlite3.Connection, days: int | None = None) -> list[dict[str, A
     return out
 
 
+# The final code change on b5-decomp/dev was d21192332d58 (ICE HUD).
+# ee29026407de changed only comments. Later reconciliation and build imports
+# still moved coverage counters, so those counters cannot date the port's end.
+PC_ARCHIVE_END = "2026-11-20"  # inclusive UTC day, like the merged series' date field
+
+
+def pc_progress_points(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return original PC measurements through the last day of source development."""
+    return [
+        {key: value for key, value in point.items() if not key.startswith("bm_")}
+        for point in history
+        if (not point.get("sources") or "snapshot" in point["sources"])
+        and point.get("date") and point["date"] <= PC_ARCHIVE_END
+    ]
+
+
 def _days_ago(days: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 

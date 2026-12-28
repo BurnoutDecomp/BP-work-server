@@ -17,7 +17,7 @@ from bp_work_server.dependencies import auth_required
 from bp_work_server.github import GitHubClient
 from bp_work_server.routes import admin, dashboard, downloads, events, github, static, work
 from bp_work_server.routes.static import StaticAssets, static_dir
-from bp_work_server.services.dashboard import warm_dashboard_state, warm_github
+from bp_work_server.services.dashboard import warm_github
 from bp_work_server.store import WorkStore
 from bp_work_server.sync import sync_workflow_repo
 
@@ -39,6 +39,7 @@ class DashboardGZipMiddleware(GZipMiddleware):
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope["path"] in (
             "/dashboard/state", "/api/progress-map", "/api/bytematch/map",
+            "/api/bytematch/summary", "/api/bytematch/history",
         ):
             await super().__call__(scope, receive, send)
         else:
@@ -57,9 +58,6 @@ def default_users_db_path() -> Path:
 def create_app(store: WorkStore | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.dashboard_warm_task = asyncio.create_task(
-            warm_dashboard_state(app, app.state.store)
-        )
         # the page the server sends draws its repository panel from the last overview
         app.state.github_warm_task = asyncio.create_task(warm_github(app.state.github))
         # the Evolution panel gets a point every day whether or not anything was imported
@@ -69,7 +67,7 @@ def create_app(store: WorkStore | None = None) -> FastAPI:
         try:
             yield
         finally:
-            for name in ("dashboard_warm_task", "github_warm_task", "attribution_warm_task", "history_daily_task"):
+            for name in ("github_warm_task", "attribution_warm_task", "history_daily_task"):
                 warm_task = getattr(app.state, name, None)
                 if warm_task and not warm_task.done():
                     warm_task.cancel()
@@ -88,7 +86,7 @@ def create_app(store: WorkStore | None = None) -> FastAPI:
     app.add_middleware(DashboardGZipMiddleware, minimum_size=1000, compresslevel=5)
     app.state.store = store or WorkStore(default_db_path(), default_users_db_path())
     app.state.store.migrate()
-    app.state.github = GitHubClient()
+    app.state.github = GitHubClient(ref=os.environ.get("BP_MATCH_GITHUB_REF", "x360"))
     app.state.decomp = DecompRepo()
     app.state.dashboard_cache = {"expires_at": 0.0, "data": None}
     app.state.dashboard_cache_lock = threading.Lock()

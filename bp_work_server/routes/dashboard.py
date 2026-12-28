@@ -5,6 +5,7 @@ import asyncio
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 
 from bp_work_server.decomp import DecompRepo
+from bp_work_server.history import pc_progress_points
 from bp_work_server.dependencies import get_store
 from bp_work_server.models import (
     HistoryResponse,
@@ -26,6 +27,7 @@ from bp_work_server.services.attribution import (
 )
 from bp_work_server.services.dashboard import dashboard_state_response
 from bp_work_server.services.progress_map import cached_progress_map
+from bp_work_server.project import ACTIVE, BUILDS, target_store
 from bp_work_server.store import WorkStore
 
 router = APIRouter()
@@ -71,9 +73,26 @@ async def audit_summary(store: WorkStore = Depends(get_store)) -> dict:
     return await asyncio.to_thread(store.audit_summary)
 
 
+def match_store(target: str = ACTIVE, store: WorkStore = Depends(get_store)) -> WorkStore:
+    if target not in BUILDS:
+        raise HTTPException(404, "Unknown reconstruction target")
+    selected = target_store(store, target)
+    if target != ACTIVE and not selected.db_path.is_file():
+        raise HTTPException(404, "No measurements published for this target")
+    return selected
+
+
+@router.get("/api/bytematch/history")
+def match_history(store: WorkStore = Depends(match_store)) -> dict:
+    from bp_work_server import bytematch
+
+    with store.connect() as con:
+        return {"points": bytematch.history(con, limit=-1)}
+
+
 # ---- the byte-match layer: the native x360 tree against ARTIST, function by function ----
 @router.get("/api/bytematch/summary")
-async def bytematch_summary(store: WorkStore = Depends(get_store)) -> dict:
+async def bytematch_summary(store: WorkStore = Depends(match_store)) -> dict:
     return await asyncio.to_thread(store.bytematch_summary)
 
 
@@ -89,7 +108,7 @@ async def bytematch_functions(
     order: str = Query("desc", pattern="^(asc|desc)$"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    store: WorkStore = Depends(get_store),
+    store: WorkStore = Depends(match_store),
 ) -> dict:
     return await asyncio.to_thread(
         store.bytematch_functions, q=q, status=status, area=area, source=source, tu=tu, stale=stale,
@@ -100,7 +119,7 @@ async def bytematch_functions(
 @router.get("/api/bytematch/map")
 async def bytematch_map(
     include_functions: bool = Query(False),
-    store: WorkStore = Depends(get_store),
+    store: WorkStore = Depends(match_store),
 ) -> dict:
     return await asyncio.to_thread(store.bytematch_map, include_functions)
 
@@ -113,7 +132,7 @@ async def bytematch_files(
     order: str = Query("desc", pattern="^(asc|desc)$"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    store: WorkStore = Depends(get_store),
+    store: WorkStore = Depends(match_store),
 ) -> dict:
     return await asyncio.to_thread(
         store.bytematch_files, q=q, stale=stale, sort=sort, order=order, limit=limit, offset=offset,
@@ -121,6 +140,11 @@ async def bytematch_files(
 
 
 # ---- the evolution layer: every ring's totals over time ----
+@router.get("/api/history/pc")
+def pc_history(store: WorkStore = Depends(get_store)) -> dict:
+    return {"points": pc_progress_points(store.history_points(None)["points"])}
+
+
 @router.get("/api/history", response_model=HistoryResponse)
 async def history_points(
     days: int | None = Query(None, ge=1, le=3650),

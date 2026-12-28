@@ -2,6 +2,7 @@
 // are the shared b5-decomp-webui components in /static/b5-ui (webui.json names the build);
 // this module fetches the data and renders the domain views.
 import { closeDialog, createFilterGroup, createPager, createSelect, enhance, openDialog, setProgress } from "./b5-ui/b5-ui.js";
+import { createHistoryChart, matchingPoints } from "./history-chart.js";
 import { renderDownloadDesign } from "./b5-ui/download-designs.js";
 
 // The download control's design: any of the b5-ui download designs, which all read the same
@@ -19,10 +20,7 @@ const PHONE = window.matchMedia("(max-width: 680px)");
 const pageRows = (wide, phone = 10) => (PHONE.matches ? phone : wide);
 
 const state = {
-  lastEventId: 0,
-  refreshTimer: null,
   githubTimer: null,
-  eventSource: null,
   dashboardInFlight: false,
   githubInFlight: false,
   treeCollapsed: {}, // path -> bool, remembers folder state across refreshes
@@ -64,12 +62,12 @@ const state = {
     searchTimer: null,
     requestId: 0,
   },
-  // Client-side mini-explorers for the Live Events and Next Queue panels:
+  // Client-side mini-explorers for the PC event history and PC queue panels:
   // the dashboard payload carries the full lists; we filter/search/page here.
   eventsView: { all: [], q: "", action: "", actor: "", page: 1, perPage: pageRows(50), searchTimer: null },
   queueView: { all: [], q: "", source: "", page: 1, perPage: pageRows(50), searchTimer: null },
   blockedView: { all: [], q: "", source: "", page: 1, perPage: pageRows(50), searchTimer: null },
-  // Live Events reconstruction. Backfilled rows share one import timestamp, one
+  // PC event history reconstruction. Backfilled rows share one import timestamp, one
   // bogus commit, and a guessed author; we replace each with one event per real
   // commit (2026+) that touched the file. rawEvents is the unexpanded payload;
   // eventHistory maps TU id -> [{date, author}, ...].
@@ -80,10 +78,10 @@ const state = {
 };
 
 /* Build a github.com/blob URL for a path inside the mirrored repo. */
-function ghBlobUrl(path) {
+function ghBlobUrl(path, branch = el("legacy").dataset.ref || "dev") {
   if (!path) return null;
-  const { owner, name, ref } = state.repo;
-  return `https://github.com/${owner}/${name}/blob/${ref}/${path}`;
+  const { owner, name } = state.repo;
+  return `https://github.com/${owner}/${name}/blob/${branch}/${path}`;
 }
 
 /* dest_path looks like "b5-decomp/src/...": strip the repo prefix for blob links. */
@@ -95,6 +93,10 @@ function destToRepoPath(dest) {
 
 const el = (id) => document.getElementById(id);
 const RING_CIRCUMFERENCE = 326.7;
+const target = el("overview").dataset.target || "artist";
+const isArtist = target === "artist";
+const targetName = isArtist ? "ARTIST" : el("targetName").textContent;
+const matchRef = () => bmState().summary?.meta?.branch || (isArtist ? "x360" : target);
 
 function text(id, value) {
   const node = el(id);
@@ -132,7 +134,7 @@ function shortTime(value) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-// Label for the Live Events "Time" column. All event sources use the same
+// Label for the PC event history "Time" column. All event sources use the same
 // compact label; the full date remains available in the title.
 function eventTimeLabel(event) {
   const value = event && event.ts;
@@ -188,6 +190,9 @@ function clearNode(node) {
 }
 
 async function fetchJson(url, timeoutMs = 15000) {
+  if (!isArtist && url.startsWith("/api/bytematch/")) {
+    url += (url.includes("?") ? "&" : "?") + "target=" + encodeURIComponent(target);
+  }
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -328,30 +333,28 @@ function detailText(detail) {
 /* ---------------- Work dashboard ---------------- */
 
 // The server sends the page with what this file draws already in it, for readers that run
-// no script: services/page.py follows render(), renderBytematch(), renderEvidenceList(),
-// renderGithub(), renderEvolution() and the others by name, and draws the download sign in
+// no script: services/page.py follows renderArchive(), renderBytematch(), renderEvidenceList(),
+// renderGithub(), the history charts and the others by name, and draws the download sign in
 // DOWNLOAD_DESIGN. These redraw it all in place. A change to their text or markup goes in
 // both; only the maps and the charts' lines are drawn here alone.
 
-async function refresh() {
+async function loadArchive() {
   if (state.dashboardInFlight) return;
   state.dashboardInFlight = true;
   try {
-    // 45 s: a fresh process builds its first state in seconds on a quiet box and
-    // ~15 s on a loaded one (it is warmed at startup, but a visitor can beat it).
-    render(await fetchJson("/dashboard/state", 45000));
-    setConnection("online", "Live");
-    loadEvolution();
-    loadBytematch();
+    // The first archive request can take several seconds to calculate attribution.
+    renderArchive(await fetchJson("/dashboard/state", 45000));
+    setConnection("online", "Archived PC records");
+    state.archiveLoaded = true;
   } catch (error) {
-    setConnection("offline", "Disconnected");
-    text("subtitle", `Dashboard update failed: ${error.message}`);
+    setConnection("offline", "Archive unavailable");
+    text("subtitle", `Archive unavailable · ${error.message}`);
   } finally {
     state.dashboardInFlight = false;
   }
 }
 
-function render(data) {
+function renderArchive(data) {
   state.actorProfiles = data.actor_profiles || {};
   state.attributionCache = data.attribution_cache || {};
   state.attributionWarming = Boolean(data.attribution_cache_warming);
@@ -370,7 +373,7 @@ function render(data) {
     { label: "blocked", value: counts.blocked, color: "red" },
     { label: "todo", value: counts.todo, color: "grey" },
   ], tus ? (complete / tus) * 100 : 0, `${fmtInt(complete)} / ${fmtInt(tus)} complete`);
-  renderLicense(complete, tus, (data.ledger_evidence || {}).source_commit);
+
 
   const funcs = Number(totals.funcs || 0);
   const recorded = Number(totals.done_funcs || 0);
@@ -421,16 +424,14 @@ function render(data) {
 
   renderGaps(data.audit || {});
   text("activeGoal", data.active_goal || "Whole program");
-  text("serverTime", fmtTime(data.server_time));
+  text("serverTime", "Records retrieved " + fmtTime(data.server_time));
 
   renderAgents(data.agents || []);
   renderActiveWork(data.active_work || []);
   setQueueData((data.next && data.next.items) || []);
-  setEventsData(data.recent_events || []);
+  setEventsData((data.recent_events || []).filter(e => !e.action?.startsWith("bytematch")));
   renderGoals(data.goals || []);
   setBlockedData(data.blocked || []);
-  if (state.explorer.view === "map") loadProgressMap(true);
-  else loadExplorer();
 }
 
 function renderAgents(agents) {
@@ -516,7 +517,7 @@ function renderAttributionNote(countsFromOlderRev) {
     messages.push(
       `Attribution is ${fmtInt(behind)} commit${behind === 1 ? "" : "s"} behind ${
         state.repo.name
-      }/${state.repo.ref} — the counts below miss that work.`,
+      }/${el("legacy").dataset.ref || "dev"} — the counts below miss that work.`,
     );
   }
   if (countsFromOlderRev || state.attributionWarming) {
@@ -560,7 +561,7 @@ function renderActiveWork(items) {
   }
 }
 
-/* ---------------- Next Queue (client-side filter / search / pager) ---------------- */
+/* ---------------- PC queue (client-side filter / search / pager) ---------------- */
 
 function setQueueData(items) {
   const view = state.queueView;
@@ -619,7 +620,7 @@ function renderQueue() {
   renderMiniFoot("queue", items.length, from, to, page, totalPages);
 }
 
-/* ---------------- Live Events (client-side filter / search / pager) ---------------- */
+/* ---------------- PC event history (client-side filter / search / pager) ---------------- */
 
 // Epoch millis used to order the list, newest first. Reconstructed and live
 // events sort by their real timestamp; any leftover backfilled row we could not
@@ -671,9 +672,6 @@ function expandEvents(events) {
 
 function setEventsData(events) {
   state.rawEvents = events || [];
-  for (const event of state.rawEvents) {
-    state.lastEventId = Math.max(state.lastEventId, event.id || 0);
-  }
   rebuildEvents();
   resolveEventHistory();
 }
@@ -683,7 +681,7 @@ function setEventsData(events) {
 function rebuildEvents() {
   const view = state.eventsView;
   view.all = expandEvents(state.rawEvents);
-  renderTicker(view.all);
+
   fillSelect(
     "eventsFilterAction",
     [...new Set(view.all.map((e) => e.action).filter(Boolean))].sort(),
@@ -940,28 +938,6 @@ function downloadView(b, builds) {
     } : null,
     note,
   };
-}
-
-// The hero centres its copy against the build panel beside it, and a download chooser that
-// opens in place (lanes under a sign, a drawer under a bar) makes that panel taller, which
-// would carry the copy down by half the growth. Hold it where it stood while the chooser was
-// closed: note its place before the chooser reacts (capture phase), then cancel any drift as
-// the panel grows and shrinks. Stacked on a phone, the panel grows below and nothing moves.
-function holdHeroCopy() {
-  const copy = document.querySelector(".wp-hero .b5-hero__copy");
-  const slot = el("downloadSlot");
-  if (!copy || !slot) return;
-  let rest = null;
-  const note = () => {
-    if (!state.download || !state.download.opened) rest = copy.offsetTop;
-  };
-  slot.addEventListener("click", note, true);
-  slot.addEventListener("keydown", note, true);
-  new ResizeObserver(() => {
-    const drift = rest === null ? 0 : copy.offsetTop - rest;
-    copy.style.translate = drift ? `0 ${-drift}px` : "";
-    if (!drift && !(state.download && state.download.opened)) rest = null;
-  }).observe(slot);
 }
 
 // Draw the download control once, then keep it current: a new build redraws it; a new count
@@ -1317,7 +1293,7 @@ function renderTreeNode(node, depth, container) {
       const link = document.createElement("a");
       link.className = "name file-link";
       link.textContent = child.name;
-      link.href = ghBlobUrl(child.path);
+      link.href = ghBlobUrl(child.path, state.repo.ref);
       link.target = "_blank";
       link.rel = "noopener";
       link.title = `Open ${child.path} on GitHub`;
@@ -2631,7 +2607,7 @@ function depRow(dep, status) {
 /* ---------------- License and ticker ---------------- */
 
 // The game's license classes, from a learner's permit to Elite, on the share of
-// translation units complete (done and external, as the first ring counts them).
+// matched code bytes, independent of the selected explorer filters.
 const LICENSE_RANKS = [
   { min: 0, name: "Learner's permit", badge: "L" },
   { min: 20, name: "D-class license", badge: "D" },
@@ -2641,15 +2617,44 @@ const LICENSE_RANKS = [
   { min: 95, name: "Burnout license", badge: "B5" },
   { min: 100, name: "Elite license", badge: "Elite" },
 ];
-// Ring id -> license meter id.
-const RING_METERS = { tu: "meterUnits", fn: "meterFuncs", exe: "meterBuild", bytematch: "meterMatch" };
-
-function reportRing(id, pct) {
-  const meter = el(RING_METERS[id]);
-  if (!meter || !Number.isFinite(pct)) return;
-  setProgress(meter, pct);
-  meter.removeAttribute("aria-valuetext");
-  if (id === "tu") text("licenseChipValue", `${pct.toFixed(1)}%`);
+function renderHeadlines(s) {
+  const { all = {}, objects = {} } = s.totals;
+  const meta = s.meta || {};
+  function score(name, meter, percent, total) {
+    if (!Number.isFinite(percent)) return;
+    const label = percent.toFixed(2) + "%";
+    text(name + "Value", label);
+    text(name + "Total", total);
+    el(name + "Bar").style.setProperty("--score", label);
+    setProgress(el(meter), percent);
+    el(meter).querySelector("[data-b5-progress-label]").textContent = label;
+  }
+  const label = s.percent.image_bytes.toFixed(2) + "%";
+  score("byte", "meterMatch", s.percent.image_bytes, fmtInt(all.matched_bytes) + " / " + fmtInt(all.bytes) + " bytes");
+  score("function", "meterFuncs", s.percent.matched_functions, fmtInt(all.matched) + " / " + fmtInt(all.functions) + " functions");
+  score("compile", "meterBuild", 100 * objects.compiled / objects.sources,
+    fmtInt(objects.compiled) + " / " + fmtInt(objects.sources) + " native sources");
+  text("licenseChipValue", label);
+  text("step-" + target, label + " matched");
+  const status = all.bytes > 0 && all.matched_bytes === all.bytes ? "Complete" : "Active";
+  for (const icon of document.querySelectorAll(".build-icon[data-build]")) {
+    if (icon.dataset.build !== target || icon.getAttribute("aria-label") === status) continue;
+    icon.setAttribute("aria-label", status);
+    icon.querySelector("title").textContent = status;
+    icon.querySelector("use").setAttribute("href", "#build-" + status.toLowerCase());
+  }
+  for (const badge of document.querySelectorAll("[data-match]")) {
+    if (badge.dataset.match === target) badge.textContent = label;
+  }
+  const commit = meta.verified_commit || meta.b5_commit;
+  if (commit) {
+    const stamp = meta.verified_commit ? meta.verified_at : meta.generated_at;
+    text("targetVerification", (meta.verified_commit ? "Last verified" : "Published") +
+      " · " + commit.slice(0, 10) + " · " + relTime(stamp));
+    el("targetVerification").title = fmtTime(stamp);
+  }
+  renderLicense(all.matched_bytes, all.bytes, commit);
+  renderTicker(s.recent || []);
 }
 
 // The license chip arrives in the header once the rings have gone under it, and leaves
@@ -2657,7 +2662,7 @@ function reportRing(id, pct) {
 function initLicenseChip() {
   const chip = el("licenseChip");
   const card = el("licenseCard");
-  const summary = document.querySelector(".wp-metrics");
+  const summary = el("headlines");
   if (!chip || !card || !summary) return;
   const header = document.querySelector(".b5-site-header");
   // A scroll check, not an IntersectionObserver: on a phone the rings start below the
@@ -2694,8 +2699,8 @@ function initLicenseChip() {
   update();
 }
 
-function renderLicense(complete, tus, sourceCommit) {
-  const pct = tus ? (complete / tus) * 100 : 0;
+function renderLicense(complete, bytes, sourceCommit) {
+  const pct = bytes ? (complete / bytes) * 100 : 0;
   const rank = [...LICENSE_RANKS].reverse().find((r) => pct >= r.min) || LICENSE_RANKS[0];
   const next = LICENSE_RANKS.find((r) => r.min > pct);
   text("licenseRank", rank.name);
@@ -2703,10 +2708,10 @@ function renderLicense(complete, tus, sourceCommit) {
   text("licenseChipRank", rank.name);
   text("licenseChipClass", rank.badge);
   if (next) {
-    const needed = Math.max(0, Math.ceil((next.min / 100) * tus) - complete);
-    text("licenseNext", `Next: ${next.name} at ${next.min}% · ${fmtInt(needed)} ${needed === 1 ? "unit" : "units"} to go`);
+    const needed = Math.max(0, Math.ceil(next.min * bytes / 100) - complete);
+    text("licenseNext", `${next.name} at ${next.min}% · ${fmtInt(needed)} bytes to go`);
   } else {
-    text("licenseNext", "Every unit complete: Paradise City is rebuilt.");
+    text("licenseNext", "Every catalogued code byte matches.");
   }
   text("licenseNumber", sourceCommit ? `No. ${String(sourceCommit).slice(0, 10)}` : "No. —");
 }
@@ -2717,20 +2722,17 @@ function renderLicense(complete, tus, sourceCommit) {
 function renderTicker(events) {
   const track = el("tickerTrack");
   if (!track) return;
-  const latest = [...events]
-    .sort((a, b) => eventSortTime(b) - eventSortTime(a) || (b.id || 0) - (a.id || 0))
-    .slice(0, 14);
+  const latest = events.slice(0, 14);
   clearNode(track);
   if (!latest.length) {
-    track.appendChild(tickerItem("Quiet", "no events on the work server yet"));
+    track.appendChild(tickerItem("Quiet", "No recent matches"));
     track.style.animation = "none";
     return;
   }
   track.style.removeProperty("animation");
   for (const copy of [false, true]) {
     for (const event of latest) {
-      const where = event.tu_id && event.tu_id !== "None" ? String(event.tu_id).split("/").pop() : "";
-      const item = tickerItem(event.action || "event", [event.agent || "server", where, relTime(event.ts)].filter(Boolean).join(" · "));
+      const item = tickerItem("Matched", (event.name || event.artist) + " · " + relTime(event.at));
       if (copy) item.setAttribute("aria-hidden", "true");
       track.appendChild(item);
     }
@@ -2752,30 +2754,6 @@ function tickerItem(title, rest) {
   strong.textContent = title;
   item.append(strong, document.createTextNode(` ${rest}`));
   return item;
-}
-
-/* ---------------- Live stream ---------------- */
-
-function connectStream() {
-  if (!window.EventSource) {
-    state.refreshTimer = window.setInterval(refresh, 15000);
-    return;
-  }
-  const source = new EventSource(`/events/stream?after=${state.lastEventId}`);
-  state.eventSource = source;
-  source.addEventListener("connected", () => {
-    setConnection("online", "Live");
-    refresh();
-  });
-  source.addEventListener("work-event", (event) => {
-    state.lastEventId = Math.max(state.lastEventId, Number(event.lastEventId) || 0);
-    refresh();
-  });
-  source.addEventListener("tick", () => setConnection("online", "Live"));
-  source.onerror = () => {
-    setConnection("offline", "Reconnecting");
-  };
-  state.refreshTimer = window.setInterval(refresh, 30000);
 }
 
 // On a phone a long explanation shows its first two lines (phone.css: .wp-clamp) and the
@@ -2850,11 +2828,11 @@ function initPhoneLayout() {
     renderQueue();
     renderBlocked();
     state.evidence.limit = pageRows(25);
-    loadEvidenceList(true);
+    if (el("legacy").open) loadEvidenceList(true);
     state.explorer.limit = pageRows(50, 20);
     state.explorer.offset = 0;
-    if (state.explorer.view === "list") loadExplorer();
-    if (state.bytematch) {
+    if (el("legacy").open && state.explorer.view === "list") loadExplorer();
+    if (state.bytematch?.summary?.available) {
       state.bytematch.limit = pageRows(25);
       state.bytematch.offset = 0;
       loadBytematchList();
@@ -2867,21 +2845,75 @@ function initPhoneLayout() {
 enhance(document.body);
 initPhoneLayout();
 
-refresh();
-connectStream();
+function initProject() {
+  for (const chooser of document.querySelectorAll(".target-chooser")) {
+    document.addEventListener("click", e => {
+      if (!chooser.contains(e.target) || e.target.closest("a")) chooser.open = false;
+    });
+    document.addEventListener("keydown", e => {
+      if (chooser.open && e.key === "Escape") {
+        chooser.open = false;
+        chooser.querySelector("summary").focus();
+      }
+    });
+  }
+  const phases = [...document.querySelectorAll(".phase")];
+  const expand = el("expandPhases");
+  expand.hidden = false;
+  const update = () => { expand.textContent = phases.every(p => p.open) ? "Collapse all" : "Expand all"; };
+  expand.addEventListener("click", () => {
+    const open = !phases.every(p => p.open);
+    for (const phase of phases) phase.open = open;
+    update();
+  });
+  for (const phase of phases) phase.addEventListener("toggle", update);
+  const legacy = el("legacy");
+  function showArchive() {
+    if (!legacy.open) return;
+    if (!state.archiveLoaded) loadArchive();
+    loadEvolution();
+    if (!state.archiveReady) {
+      state.archiveReady = true;
+      initMiniPanels();
+      initExplorer();
+      initEvidence();
+      refreshDownload();
+      return;
+    }
+    if (state.explorer.view === "map") loadProgressMap();
+    else loadExplorer();
+  }
+  legacy.addEventListener("toggle", showArchive);
+  if (legacy.open) showArchive();
+  const reveal = () => {
+    const node = el(location.hash.slice(1));
+    if (!node) return;
+    const section = node.closest("details");
+    if (section) {
+      if (legacy.contains(section)) legacy.open = true;
+      section.open = true;
+      requestAnimationFrame(() => node.scrollIntoView());
+    }
+  };
+  window.addEventListener("hashchange", reveal);
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener("click", () => { if (location.hash === link.hash) reveal(); });
+  });
+  reveal();
+  // Matching remains live even when the work server or its archived data is unavailable.
+  if (isArtist || !el("bytematchCard").hidden) {
+    loadBytematch();
+    window.setInterval(() => { if (!document.hidden) loadBytematch(); }, 65000);
+  }
+}
+
 refreshGithub();
-refreshDownload();
-holdHeroCopy();
-initExplorer();
-initEvidence();
-initMiniPanels();
 initLicenseChip();
-// GitHub data changes slowly and is cached server-side; poll gently.
+queueMicrotask(initProject);
 state.githubTimer = window.setInterval(refreshGithub, 90000);
-// New builds land only when CI publishes; a slow poll keeps the button fresh.
-state.downloadTimer = window.setInterval(refreshDownload, 120000);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refresh();
+  if (document.hidden) return;
+  if (isArtist || !el("bytematchCard").hidden) loadBytematch();
 });
 
 /* ---------------- Evidence layer: audit + stub inventory ---------------- */
@@ -3408,9 +3440,9 @@ function setDonut(id, segments, percent, totalText) {
     });
   }
   const pct = Number(percent == null ? (total ? (Number(segments[0]?.value || 0) / total) * 100 : 0) : percent);
-  text(`${id}Percent`, `${pct.toFixed(1)}%`);
+  text(`${id}Percent`, `${pct.toFixed(id === "bytematch" ? 2 : 1)}%`);
   ring.style.setProperty("--p", Math.max(0, Math.min(100, pct)));
-  reportRing(id, pct);
+
   if (totalText != null) text(`${id}Count`, totalText);
   const legend = el(`${id}Legend`);
   if (legend) {
@@ -3471,326 +3503,36 @@ const EVOLUTION_SERIES = [
   { group: "Executable", key: "tu_available", label: "available in build", color: "#d9cfc0", of: "tu_total" },
   { group: "Executable", key: "tu_source_linked", label: "linked source", color: "#57a8e0", of: "tu_total" },
   { group: "Executable", key: "tu_external_build", label: "external provider", color: "#b294df", of: "tu_total" },
-  { group: "Byte matching (X360)", key: "bm_exact", label: "exact functions", color: "#6fcf57", of: "bm_functions" },
-  { group: "Byte matching (X360)", key: "bm_nonmatching", label: "compiled, not matching", color: "#d7742a", of: "bm_functions" },
-  { group: "Byte matching (X360)", key: "bm_exact_bytes", label: "exact code bytes", color: "#3ec9b0", of: "bm_bytes" },
 ];
-const EVOLUTION_DEFAULT_ON = ["tu_done", "funcs_done", "tu_linked", "bm_exact", "bm_exact_bytes"];
-// Bumped when the default view changes, so that readers' old saved choices (which were only
-// ever the previous default) do not hide the new one. A choice made after that is kept.
-const EVOLUTION_STORE_KEY = "bp.evolution.v2";
+const pcChart = createHistoryChart({
+  prefix: "evolution", storageKey: "bp.archive.v1", series: EVOLUTION_SERIES,
+  defaults: ["tu_done", "funcs_done", "tu_linked"],
+});
+const matchChart = createHistoryChart({
+  prefix: "matchHistory", storageKey: "bp.match.history." + target,
+  defaults: ["exact_bytes", "exact", "compiled"],
+  series: [
+    { group: "Code bytes", key: "exact_bytes", label: "exact bytes", color: "#6fcf57", of: "bytes", bytes: true },
+    { group: "Code bytes", key: "bytes", label: "tracked bytes", color: "#b294df", bytes: true },
+    { group: "Code bytes", key: "matched_bytes", label: "whole executable", color: "#3ec9b0", of: "image_bytes", bytes: true },
+    { group: "Functions", key: "exact", label: "exact functions", color: "#edbd54", of: "functions" },
+    { group: "Functions", key: "compiled", label: "compiled", color: "#57a8e0", of: "functions" },
+    { group: "Functions", key: "nonmatching", label: "non-matching", color: "#d7742a", of: "functions" },
+    { group: "Functions", key: "missing", label: "missing", color: "#e72530", of: "functions" },
+    { group: "Functions", key: "functions", label: "tracked functions", color: "#d9cfc0" },
+  ],
+  inspector: el("matchInspector"), output: el("bytematchHistory"),
+});
 
-state.evolution = { points: [], range: 0, mode: "share", on: new Set(EVOLUTION_DEFAULT_ON), loadedAt: 0, wired: false, hot: null };
-try {
-  const saved = JSON.parse(localStorage.getItem(EVOLUTION_STORE_KEY) || "null");
-  if (saved && typeof saved === "object") {
-    if (Number.isFinite(saved.range)) state.evolution.range = saved.range;
-    if (saved.mode === "share" || saved.mode === "count") state.evolution.mode = saved.mode;
-    // a saved choice may name series that no longer exist: keep the ones that do
-    const known = new Set(EVOLUTION_SERIES.map((s) => s.key));
-    const on = Array.isArray(saved.on) ? saved.on.filter((key) => known.has(key)) : [];
-    if (on.length) state.evolution.on = new Set(on);
-  }
-} catch (_) { /* a private window or blocked storage: defaults */ }
-
-function saveEvolutionPrefs() {
+let pcHistoryLoaded = 0;
+async function loadEvolution() {
+  if (pcHistoryLoaded && Date.now() - pcHistoryLoaded < 600000) return;
   try {
-    localStorage.setItem(EVOLUTION_STORE_KEY, JSON.stringify({
-      range: state.evolution.range, mode: state.evolution.mode, on: [...state.evolution.on],
-    }));
-  } catch (_) { /* nothing to do: the choice still holds for this page */ }
-}
-
-async function loadEvolution(force = false) {
-  const ev = state.evolution;
-  if (!el("evolutionChart")) return;
-  // the series move a few times a day at most: refetch at most every 10 minutes
-  if (!force && ev.loadedAt && Date.now() - ev.loadedAt < 10 * 60 * 1000) return;
-  try {
-    const body = await fetchJson("/api/history", 20000);
-    ev.points = (body && body.points) || [];
-    ev.loadedAt = Date.now();
-    renderEvolution();
+    const body = await fetchJson("/api/history/pc", 20000);
+    pcChart.update(body.points);
+    pcHistoryLoaded = Date.now();
   } catch (error) {
-    const host = el("evolutionChart");
-    if (host && !host.querySelector("svg")) {
-      clearNode(host);
-      host.appendChild(div("muted-text vh-empty", `History unavailable: ${error.message}`));
-    }
-  }
-}
-
-function wireEvolution() {
-  const ev = state.evolution;
-  if (ev.wired) return;
-  ev.wired = true;
-  const range = el("evolutionRange"), mode = el("evolutionMode");
-  if (range) range.addEventListener("b5:filterchange", (event) => {
-    ev.range = Number(event.detail.value) || 0;
-    saveEvolutionPrefs();
-    renderEvolution();
-  });
-  if (mode) mode.addEventListener("b5:filterchange", (event) => {
-    ev.mode = event.detail.value === "share" ? "share" : "count";
-    saveEvolutionPrefs();
-    renderEvolution();
-  });
-  const picker = el("evolutionPicker");
-  if (picker) picker.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-key]");
-    if (!b || b.disabled) return;
-    if (ev.on.has(b.dataset.key)) ev.on.delete(b.dataset.key); else ev.on.add(b.dataset.key);
-    saveEvolutionPrefs();
-    renderEvolution();
-  });
-  let timer = null;
-  window.addEventListener("resize", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (ev.points.length) drawEvolutionChart(); }, 150);
-  });
-}
-
-function evolutionVisible() {
-  const ev = state.evolution;
-  return EVOLUTION_SERIES.filter((sr) => ev.on.has(sr.key) && (ev.mode === "count" || sr.of));
-}
-
-function evolutionValue(sr, p) {
-  const v = p[sr.key];
-  if (v == null) return null;
-  if (state.evolution.mode === "count") return Number(v);
-  const d = Number(p[sr.of]);
-  return d > 0 ? (Number(v) / d) * 100 : null;
-}
-
-function evolutionPoints() {
-  const ev = state.evolution;
-  if (!ev.range) return ev.points;
-  const cutoff = new Date(Date.now() - ev.range * 86400000).toISOString().slice(0, 10);
-  return ev.points.filter((p) => p.date >= cutoff);
-}
-
-function renderEvolution() {
-  wireEvolution();
-  const ev = state.evolution;
-  createFilterGroup(el("evolutionRange")).select(String(ev.range || 0), { emit: false });
-  createFilterGroup(el("evolutionMode")).select(ev.mode, { emit: false });
-  // the picker: one chip per series, grouped by ring
-  const picker = el("evolutionPicker");
-  if (picker) {
-    clearNode(picker);
-    const groups = new Map();
-    for (const sr of EVOLUTION_SERIES) {
-      if (!groups.has(sr.group)) groups.set(sr.group, []);
-      groups.get(sr.group).push(sr);
-    }
-    for (const [name, list] of groups) {
-      const g = div("evo-group");
-      g.appendChild(span("evo-group-name", name));
-      for (const sr of list) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.dataset.key = sr.key;
-        const countsOnly = ev.mode === "share" && !sr.of;
-        b.className = `evo-chip${ev.on.has(sr.key) && !countsOnly ? " on" : ""}`;
-        if (countsOnly) { b.disabled = true; b.title = "A count with no natural total: shown in Counts only."; }
-        const sw = span("sw", "");
-        sw.style.background = sr.color;
-        b.appendChild(sw);
-        b.appendChild(document.createTextNode(sr.label));
-        g.appendChild(b);
-      }
-      picker.appendChild(g);
-    }
-  }
-  drawEvolutionChart();
-}
-
-function evolutionNice(max) {
-  if (max <= 0) return 1;
-  const p = Math.pow(10, Math.floor(Math.log10(max)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
-  return 10 * p;
-}
-
-function drawEvolutionChart() {
-  const host = el("evolutionChart"), legend = el("evolutionLegend");
-  if (!host) return;
-  clearNode(host);
-  if (legend) clearNode(legend);
-  const ev = state.evolution;
-  const points = evolutionPoints().filter((p) => Number.isFinite(Date.parse(p.ts)));
-  const series = evolutionVisible();
-  // the span in days, not the number of measurements (two sources add a point each)
-  const spanDays = points.length
-    ? Math.round((Date.parse(points[points.length - 1].ts) - Date.parse(points[0].ts)) / 86400000) + 1
-    : 0;
-  text("evolutionCount", points.length
-    ? `${fmtInt(spanDays)} days \u00b7 ${points[0].date} \u2192 ${points[points.length - 1].date}`
-    : "\u00b7");
-  if (points.length < 2) {
-    host.appendChild(div("muted-text vh-empty", ev.points.length
-      ? "Not enough points in this range yet."
-      : "No history yet: the first snapshot is taken at the next workflow import."));
-    return;
-  }
-  if (!series.length) {
-    host.appendChild(div("muted-text vh-empty", "Pick at least one series above."));
-    return;
-  }
-  const ns = "http://www.w3.org/2000/svg";
-  const W = Math.max(280, Math.round(host.clientWidth || 600)), H = PHONE.matches ? 200 : 280;
-  const padL = PHONE.matches ? 46 : 54, padR = 14, padT = 12, padB = 26;
-  const t0 = Date.parse(points[0].ts), t1 = Date.parse(points[points.length - 1].ts);
-  const tSpan = Math.max(1, t1 - t0);   // not `span`: that is the element helper
-  const x = (t) => padL + ((t - t0) / tSpan) * (W - padL - padR);
-  const values = series.map((sr) => points.map((p) => evolutionValue(sr, p)));
-  let top = 0;
-  for (const col of values) for (const v of col) if (v != null && v > top) top = v;
-  top = ev.mode === "share" ? 100 : evolutionNice(top);
-  const y = (v) => padT + (1 - v / top) * (H - padT - padB);
-  const fmtV = (v) => ev.mode === "share" ? `${v.toFixed(1)}%` : fmtInt(Math.round(v));
-
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("width", String(W));
-  svg.setAttribute("height", String(H));
-  // horizontal grid + labels
-  for (let i = 0; i <= 4; i++) {
-    const v = (top * i) / 4;
-    const g = document.createElementNS(ns, "line");
-    g.setAttribute("class", "evo-grid");
-    g.setAttribute("x1", padL); g.setAttribute("x2", W - padR);
-    g.setAttribute("y1", y(v).toFixed(1)); g.setAttribute("y2", y(v).toFixed(1));
-    svg.appendChild(g);
-    const t = document.createElementNS(ns, "text");
-    t.setAttribute("class", "evo-axis");
-    t.setAttribute("x", padL - 6); t.setAttribute("y", (y(v) + 3.5).toFixed(1));
-    t.setAttribute("text-anchor", "end");
-    t.textContent = fmtV(v);
-    svg.appendChild(t);
-  }
-  // a tick at the first point of every month
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  let lastMonth = points[0].date.slice(0, 7);
-  points.forEach((p, i) => {
-    const m = p.date.slice(0, 7);
-    if (i && m !== lastMonth) {
-      const xx = x(Date.parse(p.ts));
-      const l = document.createElementNS(ns, "line");
-      l.setAttribute("class", "evo-grid evo-month");
-      l.setAttribute("x1", xx.toFixed(1)); l.setAttribute("x2", xx.toFixed(1));
-      l.setAttribute("y1", padT); l.setAttribute("y2", H - padB);
-      svg.appendChild(l);
-      const t = document.createElementNS(ns, "text");
-      t.setAttribute("class", "evo-axis");
-      t.setAttribute("x", (xx + 4).toFixed(1)); t.setAttribute("y", H - padB + 14);
-      t.textContent = months[Number(m.slice(5, 7)) - 1];
-      svg.appendChild(t);
-    }
-    lastMonth = m;
-  });
-  const first = document.createElementNS(ns, "text");
-  first.setAttribute("class", "evo-axis"); first.setAttribute("x", padL); first.setAttribute("y", H - 4);
-  first.textContent = points[0].date;
-  svg.appendChild(first);
-  const last = document.createElementNS(ns, "text");
-  last.setAttribute("class", "evo-axis"); last.setAttribute("x", W - padR); last.setAttribute("y", H - 4);
-  last.setAttribute("text-anchor", "end");
-  last.textContent = points[points.length - 1].date;
-  svg.appendChild(last);
-  // the lines: a null value breaks the line (a series that did not exist yet)
-  const lines = [];
-  series.forEach((sr, si) => {
-    let d = "", pen = false;
-    points.forEach((p, i) => {
-      const v = values[si][i];
-      if (v == null) { pen = false; return; }
-      d += `${pen ? "L" : "M"}${x(Date.parse(p.ts)).toFixed(1)},${y(v).toFixed(1)} `;
-      pen = true;
-    });
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("class", "evo-line");
-    path.setAttribute("d", d.trim());
-    path.setAttribute("stroke", sr.color);
-    path.dataset.key = sr.key;
-    svg.appendChild(path);
-    lines.push(path);
-  });
-  // hover: crosshair + markers + a tooltip listing every visible series at that point
-  const cross = document.createElementNS(ns, "line");
-  cross.setAttribute("class", "evo-cross");
-  cross.setAttribute("y1", padT); cross.setAttribute("y2", H - padB);
-  cross.style.display = "none";
-  svg.appendChild(cross);
-  const marks = series.map((sr) => {
-    const c = document.createElementNS(ns, "circle");
-    c.setAttribute("r", "3.2");
-    c.setAttribute("fill", sr.color);
-    c.setAttribute("class", "evo-mark");
-    c.style.display = "none";
-    svg.appendChild(c);
-    return c;
-  });
-  const tip = div("evo-tip");
-  tip.style.display = "none";
-  host.appendChild(svg);
-  host.appendChild(tip);
-  const xs = points.map((p) => x(Date.parse(p.ts)));
-  const show = (clientX) => {
-    const rect = svg.getBoundingClientRect();
-    const px = ((clientX - rect.left) / rect.width) * W;
-    let best = 0;
-    for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[best] - px)) best = i;
-    const p = points[best];
-    cross.setAttribute("x1", xs[best].toFixed(1)); cross.setAttribute("x2", xs[best].toFixed(1));
-    cross.style.display = "";
-    clearNode(tip);
-    const head = div("evo-tip-head", p.date);
-    if (p.commit) head.appendChild(span("evo-tip-commit", ` \u00b7 ${String(p.commit).slice(0, 7)}`));
-    tip.appendChild(head);
-    series.forEach((sr, si) => {
-      const v = values[si][best];
-      if (v == null) { marks[si].style.display = "none"; return; }
-      marks[si].setAttribute("cx", xs[best].toFixed(1)); marks[si].setAttribute("cy", y(v).toFixed(1));
-      marks[si].style.display = "";
-      const row = div("evo-tip-row");
-      const sw = span("sw", ""); sw.style.background = sr.color;
-      const l = span("evo-tip-label", ""); l.appendChild(sw); l.appendChild(document.createTextNode(`${sr.group === "Translation units" ? "TUs " : sr.group === "Functions" ? "functions " : ""}${sr.label}`));
-      row.appendChild(l);
-      row.appendChild(span("evo-tip-value", fmtV(v)));
-      tip.appendChild(row);
-    });
-    tip.style.display = "";
-    const hostRect = host.getBoundingClientRect();
-    const left = ((xs[best] / W) * rect.width) + (rect.left - hostRect.left);
-    const flip = left > hostRect.width * 0.6;
-    tip.style.left = flip ? "" : `${Math.round(left + 12)}px`;
-    tip.style.right = flip ? `${Math.round(hostRect.width - left + 12)}px` : "";
-    tip.style.top = `${Math.round(padT)}px`;
-  };
-  const hide = () => {
-    cross.style.display = "none";
-    tip.style.display = "none";
-    for (const m of marks) m.style.display = "none";
-  };
-  svg.addEventListener("mousemove", (e) => show(e.clientX));
-  svg.addEventListener("mouseleave", hide);
-  svg.addEventListener("touchstart", (e) => { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
-  svg.addEventListener("touchmove", (e) => { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
-  // the legend: first -> last in the range; hovering it lifts that line
-  if (legend) {
-    series.forEach((sr, si) => {
-      const col = values[si].filter((v) => v != null);
-      const item = span("evo-legend-item", "");
-      const sw = span("sw", ""); sw.style.background = sr.color;
-      item.appendChild(sw);
-      item.appendChild(document.createTextNode(`${sr.label} `));
-      item.appendChild(span("evo-legend-values", col.length ? `${fmtV(col[0])} \u2192 ${fmtV(col[col.length - 1])}` : "\u2013"));
-      item.addEventListener("mouseenter", () => lines.forEach((l, i) => l.classList.toggle("dim", i !== si)));
-      item.addEventListener("mouseleave", () => lines.forEach((l) => l.classList.remove("dim")));
-      legend.appendChild(item);
-    });
+    if (!el("evolutionChart").querySelector("svg")) text("evolutionChart", "History unavailable · " + error.message);
   }
 }
 
@@ -4099,14 +3841,13 @@ function initEvidence() {
 }
 
 /* ---------------- Byte matching: the native x360 tree against ARTIST ---------------- */
-// Everything below runs from loadBytematch(), which refresh() calls after its first await:
-// the whole script has evaluated by then, so these consts are initialised.
+// initProject starts the selected build independently of the archived PC ledger.
 // The two matching states first: on the ring they make one arc from the top.
 const BM_STATES = [
   { key: "exact", label: "exact", color: "green", pill: "done",
-    title: "The same bytes as ARTIST outside the fields the linker fills in, with the same callees and constants. Click: newest first." },
-  { key: "sdk", label: "XDK library", color: "purple", pill: "external",
-    title: "Byte-identical to a function of the XDK's own libraries: linked, never written." },
+    title: "The same bytes as the original outside the fields the linker fills in, with the same callees and constants. Click: newest first." },
+  { key: "sdk", label: "SDK library", color: "purple", pill: "external",
+    title: "Byte-identical to a function of the platform’s libraries: linked, never written." },
   { key: "nonmatching", label: "compiled, not matching", color: "amber", pill: "compiled",
     title: "The native tree compiles a body for it, but the instructions differ. Click: closest to matching first." },
   { key: "missing", label: "no compiled body", color: "crimson", pill: "blocked",
@@ -4148,14 +3889,24 @@ async function loadBytematch(force = false) {
     const changed = !bm.summary || JSON.stringify(bm.summary.meta) !== JSON.stringify(summary.meta);
     bm.summary = summary;
     bm.loadedAt = Date.now();
+    for (const id of ["ticker", "headlines", "licenseChip", "bytematchCard", "recentLink", "matchPanel", "matchDetails"]) {
+      el(id).hidden = !summary.available;
+    }
+    el("noMeasurement").hidden = !!summary.available;
+    if (!summary.available) return;
     wireBytematch();
-    renderBytematch(summary);
+    renderHeadlines(summary);
     if (changed || force) {
+      renderBytematch(summary);
       loadBytematchList();
       loadX360Map(true);
+      loadMatchHistory();
+    } else {
+      renderBytematchFacts(summary);
     }
   } catch (error) {
-    text("bytematchCount", `Byte-match summary unavailable: ${error.message}`);
+    text("targetVerification", "Refresh unavailable · showing last published data");
+    if (!bm.summary) text("bytematchCount", "Byte-match refresh failed · " + error.message);
   }
 }
 
@@ -4203,11 +3954,6 @@ function wireBytematch() {
     if (bm.summary) renderBytematch(bm.summary);
   });
   initX360Map();
-  // the history chart is drawn at its box's width
-  window.addEventListener("resize", () => {
-    clearTimeout(bm.resizeTimer);
-    bm.resizeTimer = setTimeout(() => renderBytematchHistory((bm.summary || {}).history || []), 150);
-  });
 }
 
 function bmFilter(opts = {}) {
@@ -4227,23 +3973,6 @@ function bmFilter(opts = {}) {
 }
 
 function renderBytematch(s) {
-  if (!s.available) {
-    setDonut("bytematch", [{ label: "nothing measured yet", value: 1, color: "dim" }], 0, "not measured yet");
-    text("bytematchPercent", "0%");
-    // the license meter says so too, not 0%
-    const meter = el("meterMatch");
-    if (meter) {
-      meter.setAttribute("aria-valuetext", "not measured yet");
-      meter.querySelector("[data-b5-progress-label]").textContent = "not measured yet";
-    }
-    clearNode(el("bytematchFacts"));
-    clearNode(el("bytematchStatus"));
-    if (el("bytematchStamp")) el("bytematchStamp").hidden = true;
-    renderBytematchHistory([]);
-    renderBytematchRecent([]);
-    renderBytematchAreas([]);
-    return;
-  }
   const counts = s.status_counts || {};
   const whole = (s.totals || {}).all || {};
   const game = (s.totals || {}).game || {};
@@ -4259,10 +3988,8 @@ function renderBytematch(s) {
     ? (byBytes ? "our code matches" : "our functions match")
     : (byBytes ? "code bytes match" : "functions match"));
   text("bytematchHint", ourOnly
-    ? "The ring is code compiled from our source, excluding XDK libraries and unnamed functions. Click a state to list its functions."
-    : (byBytes
-      ? "The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."
-      : "The ring is every function of ARTIST, by state. A function matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions."));
+    ? "Our code excludes SDK libraries and unnamed functions. Select a state to list its functions."
+    : "The whole executable includes every catalogued function. Select a state to inspect its functions.");
   // The ring counts every ARTIST byte or function by state (or our own source alone); its
   // centre is the share that byte-matches: the matching states lead from 12 o'clock.
   setDonut("bytematch", states.map((st) => {
@@ -4278,13 +4005,12 @@ function renderBytematch(s) {
   }), Number((s.percent || {})[pctKey] || 0),
   ourOnly
     ? (byBytes
-      ? `${fmtBytes(game.exact_bytes)} / ${fmtBytes(game.bytes)} of our code matches ARTIST`
-      : `${fmtInt(game.exact)} / ${fmtInt(game.functions)} of our functions match ARTIST`)
+      ? `${fmtBytes(game.exact_bytes)} / ${fmtBytes(game.bytes)} of our code matches ${targetName}`
+      : `${fmtInt(game.exact)} / ${fmtInt(game.functions)} of our functions match ${targetName}`)
     : (byBytes
-      ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ARTIST`
-      : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ARTIST`));
+      ? `${fmtBytes(whole.matched_bytes)} / ${fmtBytes(whole.bytes)} of code matches ${targetName}`
+      : `${fmtInt(whole.matched)} / ${fmtInt(whole.functions)} functions byte-match ${targetName}`));
   renderBytematchFacts(s);
-  renderBytematchHistory(s.history || []);
   renderBytematchRecent(s.recent || []);
   renderBytematchAreas(s.areas || []);
   renderBytematchChips();
@@ -4300,7 +4026,7 @@ function renderBytematchFacts(s) {
   if (stamp) {
     stamp.hidden = !meta.b5_commit;
     if (meta.b5_commit) {
-      stamp.textContent = `x360 ${String(meta.b5_commit).slice(0, 10)} · ${relTime(meta.generated_at)}`;
+      stamp.textContent = `${matchRef()} ${String(meta.b5_commit).slice(0, 10)} · ${relTime(meta.generated_at)}`;
       stamp.title = `summary built ${fmtTime(meta.generated_at)}${meta.toolchain ? ` · ${meta.toolchain}` : ""}`;
     }
   }
@@ -4325,7 +4051,7 @@ function renderBytematchFacts(s) {
   const bar = span("b5-meter__bar", "");
   bar.setAttribute("aria-hidden", "true");
   meter.append(
-    span("b5-meter__label", "Our code at a glance"),
+    span("b5-meter__label", "Source similarity · includes fuzzy matches"),
     span("b5-meter__value", `${fuzzyPct.toFixed(1)}%`),
     bar,
   );
@@ -4368,7 +4094,7 @@ function renderBytematchStatus(s) {
   if (objects.sources) {
     const failed = objects.sources - (objects.compiled || 0);
     add(failed ? `${fmtInt(failed)} of ${fmtInt(objects.sources)} objects fail to compile` : `all ${fmtInt(objects.sources)} native sources compile`,
-      `${fmtInt(objects.sources)} native sources measured with the XDK compiler.`, failed ? "danger" : "");
+      `${fmtInt(objects.sources)} native sources measured with the native compiler.`, failed ? "danger" : "");
   }
   if (objects.stale) {
     add(`${fmtInt(objects.stale)} measured before a source change`,
@@ -4377,10 +4103,10 @@ function renderBytematchStatus(s) {
   if (meta.verified_commit) {
     // unknown (null) is neither behind nor known to be current
     const behind = meta.behind == null ? null : Number(meta.behind);
-    const proven = `x360 ${String(meta.verified_commit).slice(0, 7)}${meta.verified_at ? `, ${relTime(meta.verified_at)}` : ""}`;
+    const proven = `${matchRef()} ${String(meta.verified_commit).slice(0, 7)}${meta.verified_at ? `, ${relTime(meta.verified_at)}` : ""}`;
     add(behind ? `${fmtInt(behind)} commits since the last full refresh (${proven})`
       : `${behind === null ? "records last proven" : "every record proven"} at ${proven}`,
-      `Every record was last proven current at x360 ${String(meta.verified_commit).slice(0, 10)}${meta.verified_at ? ` (${fmtTime(meta.verified_at)})` : ""}.`,
+      `Every record was last proven current at ${matchRef()} ${String(meta.verified_commit).slice(0, 10)}${meta.verified_at ? ` (${fmtTime(meta.verified_at)})` : ""}.`,
       behind ? "warning" : "");
   }
   parts.forEach((part, index) => {
@@ -4389,76 +4115,17 @@ function renderBytematchStatus(s) {
   });
 }
 
-function renderBytematchHistory(history) {
-  const host = el("bytematchHistory");
-  if (!host) return;
-  clearNode(host);
-  const points = (history || []).filter((p) => p.functions != null).slice(-365);
-  if (points.length < 2) {
-    const p = points[0];
-    host.appendChild(div("muted-text vh-empty", p
-      ? `One published summary so far (x360 ${String(p.commit || "").slice(0, 10)}: ${fmtInt(p.exact)} exact of ${fmtInt(p.functions)}). The lines start with the next one.`
-      : "No summary published yet."));
-    return;
+async function loadMatchHistory() {
+  const bm = bmState();
+  const summary = bm.summary;
+  let points;
+  try {
+    points = (await fetchJson("/api/bytematch/history", 30000)).points;
+  } catch {
+    // Older servers only supply the recent runs in the summary.
+    points = summary.history || [];
   }
-  const ns = "http://www.w3.org/2000/svg";
-  const W = Math.max(220, Math.round(host.clientWidth || 320)), H = 96, padL = 40, padR = 8, padT = 6, padB = 14;
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("width", String(W));
-  svg.setAttribute("height", String(H));
-  const value = (p, key) => key === "compiled" ? Number(p.exact || 0) + Number(p.nonmatching || 0) : Number(p[key] || 0);
-  const series = [
-    { key: "compiled", cls: "vh-paired", area: true },
-    { key: "exact", cls: "vh-clean", area: true },
-    { key: "missing", cls: "vh-nobody", area: false },
-  ];
-  const top = Math.max(1, ...points.map((p) => Math.max(value(p, "compiled"), value(p, "missing"))));
-  const stamps = points.map((p) => Date.parse(p.imported_at || ""));
-  const timed = stamps.every((t) => Number.isFinite(t)) && stamps[stamps.length - 1] > stamps[0];
-  const t0 = timed ? stamps[0] : 0, tSpan = timed ? stamps[stamps.length - 1] - stamps[0] : 1;
-  const x = (i) => padL + ((timed ? (stamps[i] - t0) / tSpan : i / (points.length - 1)) * (W - padL - padR));
-  const y = (v) => padT + (1 - v / top) * (H - padT - padB);
-  for (const sr of series) {
-    const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(value(p, sr.key)).toFixed(1)}`).join(" ");
-    if (sr.area) {
-      const a = document.createElementNS(ns, "path");
-      a.setAttribute("class", `${sr.cls}-area`);
-      a.setAttribute("d", `${d} L${x(points.length - 1).toFixed(1)},${(H - padB).toFixed(1)} L${x(0).toFixed(1)},${(H - padB).toFixed(1)} Z`);
-      svg.appendChild(a);
-    }
-    const l = document.createElementNS(ns, "path");
-    l.setAttribute("class", `vh-line ${sr.cls}`);
-    l.setAttribute("d", d);
-    svg.appendChild(l);
-  }
-  for (const [v, label] of [[top, fmtInt(top)], [0, "0"]]) {
-    const t = document.createElementNS(ns, "text");
-    t.setAttribute("x", "0"); t.setAttribute("y", (y(v) + (v ? 3 : 0)).toFixed(1)); t.setAttribute("class", "vh-axis");
-    t.textContent = label;
-    svg.appendChild(t);
-  }
-  points.forEach((p, i) => {
-    const c = document.createElementNS(ns, "circle");
-    c.setAttribute("class", "vh-dot");
-    c.setAttribute("cx", x(i).toFixed(1)); c.setAttribute("cy", y(value(p, "exact")).toFixed(1)); c.setAttribute("r", "2");
-    const title = document.createElementNS(ns, "title");
-    title.textContent = `x360 ${String(p.commit || "").slice(0, 10)} · ${String(p.imported_at || "").slice(0, 16).replace("T", " ")}: ` +
-      `${fmtInt(p.exact)} exact, ${fmtInt(p.nonmatching)} not matching, ${fmtInt(p.missing)} missing of ${fmtInt(p.functions)}`;
-    c.appendChild(title);
-    svg.appendChild(c);
-  });
-  host.appendChild(svg);
-  const lg = div("vp-shape-legend");
-  const a = points[0], b = points[points.length - 1];
-  for (const [cls, label, key] of [["vh-sw-paired", "compiled bodies", "compiled"], ["vh-sw-clean", "exact", "exact"],
-    ["vh-sw-nobody", "no compiled body", "missing"]]) {
-    const item = span("", "");
-    item.appendChild(span(`vh-sw ${cls}`, ""));
-    item.appendChild(document.createTextNode(` ${label} ${fmtInt(value(a, key))} → ${fmtInt(value(b, key))}`));
-    lg.appendChild(item);
-  }
-  host.appendChild(lg);
+  if (summary === bm.summary) matchChart.update(matchingPoints(points));
 }
 
 function renderBytematchRecent(recent) {
@@ -4469,15 +4136,22 @@ function renderBytematchRecent(recent) {
     host.appendChild(div("muted-text", "No function has matched yet."));
     return;
   }
-  // seven beside the ring and its facts; the narrower layouts show five (app.css)
   for (const r of recent.slice(0, 7)) {
     const li = document.createElement("li");
     li.appendChild(span("top-n", fmtCompact(r.size)));
     const body = div("");
     body.appendChild(div("evidence-file-path", r.name || r.artist));
-    body.appendChild(div("evidence-file-meta", `ARTIST ${r.artist} · ${r.size} bytes · ${relTime(r.at)}`));
+    body.appendChild(div("evidence-file-meta", `${targetName} ${r.artist} · ${r.size} bytes · ${relTime(r.at)}`));
     li.appendChild(body);
-    li.title = `first exact ${fmtTime(r.at)} at x360 ${String(r.commit || "").slice(0, 10)}${r.source ? ` · ${r.source}` : ""}`;
+    li.title = `first exact ${fmtTime(r.at)} at ${matchRef()} ${String(r.commit || "").slice(0, 10)}${r.source ? ` · ${r.source}` : ""}`;
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        li.click();
+      }
+    });
     li.addEventListener("click", () => bmFilter({ q: r.artist }));
     host.appendChild(li);
   }
@@ -4567,11 +4241,11 @@ function renderBytematchList() {
     const left = div("evidence-file-left");
     left.appendChild(div("evidence-file-path", item.name));
     const meta = div("evidence-file-meta", "");
-    meta.appendChild(document.createTextNode(`ARTIST ${item.artist} · ${fmtInt(item.size)} bytes`));
+    meta.appendChild(document.createTextNode(`${targetName} ${item.artist} · ${fmtInt(item.size)} bytes`));
     if (item.source) {
       meta.appendChild(document.createTextNode(" · "));
       const a = document.createElement("a");
-      a.href = `https://github.com/${state.repo.owner}/${state.repo.name}/blob/x360/${item.source}`;
+      a.href = `https://github.com/${state.repo.owner}/${state.repo.name}/blob/${matchRef()}/${item.source}`;
       a.target = "_blank";
       a.rel = "noopener";
       a.textContent = item.source;
@@ -4618,7 +4292,7 @@ function initX360Map() {
   try {
     bm.map = new BPProgressMap.MapController({
       prefix: "x360",
-      title: "X360 map",
+      title: "Progress map",
       onSummary(summary, mode) {
         if (bm.view !== "map") return;
         text("x360MapCount", `${fmtInt(summary.items)} ${mode === "x360funcs" ? "functions" : "translation units"}`);
@@ -4629,7 +4303,7 @@ function initX360Map() {
       },
     });
   } catch (error) {
-    x360Status(`X360 map unavailable: ${error.message}. The function list below has the same data.`);
+    x360Status(`Map unavailable: ${error.message}. The function list below has the same data.`);
   }
   try {
     if (window.BPX360Tree) {
@@ -4651,7 +4325,7 @@ function initX360Map() {
       });
     }
   } catch (error) {
-    text("x360TreeStatus", `X360 tree unavailable: ${error.message}.`);
+    text("x360TreeStatus", `Tree unavailable: ${error.message}.`);
   }
   try {
     if (localStorage.getItem(X360_VIEW_KEY) === "tree" && bm.tree) bm.view = "tree";
@@ -4721,7 +4395,7 @@ async function loadX360Map(force = false) {
       render();
     }
   } catch (error) {
-    x360Status(`X360 map unavailable: ${error.message}. The function list below has the same data.`);
+    x360Status(`Map unavailable: ${error.message}. The function list below has the same data.`);
   } finally {
     bm.mapInFlight = false;
     if (bm.mapPending) { bm.mapPending = false; loadX360Map(); }

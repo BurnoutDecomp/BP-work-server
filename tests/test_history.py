@@ -129,3 +129,26 @@ def test_history_endpoint(tmp_path):
     assert body["points"][0]["tu_done"] == 1
     assert body["series"]["bm_exact"] == "bm_functions" and "clean" not in body["series"]
     assert client.get("/api/history?days=0").status_code == 422
+
+
+def test_pc_archive_stops_at_last_pc_source_day_even_when_later_counts_change(tmp_path, monkeypatch):
+    store = WorkStore(tmp_path / "work.sqlite3")
+    store.migrate()
+    data = [
+        {"date": "2026-11-19", "sources": ["snapshot"], "tu_done": 10, "funcs_done": 12},
+        {"date": "2026-11-19", "sources": ["bytematch"], "bm_exact": 1},
+        {"date": "2026-11-20", "sources": ["snapshot"], "tu_done": 10, "funcs_done": 12, "bm_exact": 1},
+        {"date": "2026-11-21", "sources": ["snapshot"], "tu_done": 11, "funcs_done": 13},
+        {"date": "2026-12-03", "sources": ["snapshot"], "commit": "comment", "tu_linked": 8},
+        {"date": "2026-12-20", "sources": ["snapshot"], "funcs_done": 25},
+        {"date": "2026-12-28", "sources": ["bytematch"], "bm_exact": 200},
+    ]
+    monkeypatch.setattr(store, "history_points", lambda _days: {"points": data, "series": {}})
+    client = TestClient(create_app(store))
+    points = client.get("/api/history/pc").json()["points"]
+    assert [p["date"] for p in points] == ["2026-11-19", "2026-11-20"]
+    assert "bm_exact" not in points[-1] and data[2]["bm_exact"] == 1
+    assert client.get("/api/history").json()["points"] == data
+    assert history.pc_progress_points([]) == []
+    assert history.pc_progress_points(data[3:]) == []
+    assert history.pc_progress_points(data[:1]) == data[:1]

@@ -253,3 +253,57 @@ def test_unit_states_count_xdk_functions_as_matched():
     assert unit_state(4, 0, 0, 4, False) == "sdk"
     assert unit_state(2, 0, 2, 0, False) == "compiled"
     assert unit_state(2, 0, 0, 0, False) == "missing"
+
+
+def test_target_imports_and_history_are_isolated(tmp_path):
+    from bp_work_server.project import publish_target, target_store
+
+    store = _store(tmp_path)
+    store.import_workflow(_workflow(tmp_path, "original", _summary()))
+    alternate = _summary(commit="b" * 40, exact_g=True)
+    alternate["meta"]["branch"] = "ps3"
+    alternate["functions"][0][1] = "NewTarget::Run"
+    progress = _workflow(tmp_path, "ps3", alternate) / "progress"
+    assert publish_target(store, "v16-ps3", progress) == 5
+    assert publish_target(store, "v16-ps3", progress) == 0
+    client = TestClient(create_app(store))
+    url = "/api/bytematch/"
+    assert client.get(url + "summary").json()["percent"]["image_bytes"] == 48.15
+    for endpoint in ("summary", "history", "functions", "map", "files"):
+        assert client.get(url + endpoint, params={"target": "../bad"}).status_code == 404
+        assert client.get(url + endpoint, params={"target": "tub-pc"}).status_code == 404
+    assert not target_store(store, "tub-pc").db_path.exists()
+    params = {"target": "v16-ps3"}
+    assert client.get(url + "summary", params=params).json()["percent"]["image_bytes"] == 85.19
+    assert client.get(url + "functions", params={**params, "q": "NewTarget"}).json()["total"] == 1
+    assert client.get(url + "functions?q=NewTarget").json()["total"] == 0
+    assert client.get(url + "map", params=params).json()["totals"]["matched_funcs"] == 3
+    assert client.get(url + "files", params=params).json()["items"][0]["exact"] == 2
+    assert [r["commit"] for r in client.get(url + "history", params=params).json()["points"]] == ["b" * 40]
+    original = client.get(url + "history").json()["points"][0]
+    assert original["exact_bytes"] == 40
+    assert (original["matched_bytes"], original["image_bytes"]) == (104, 216)
+    html = client.get("/builds/v16-ps3").text
+    assert 'id="byteValue">85.19%' in html and 'id="step-artist">48.15% matched' in html
+    assert 'id="step-v16-ps3">85.19% matched' in html
+    assert "NewTarget::Run" in html and "/blob/ps3/" in html
+    assert 'id="step-v16-ps3">85.19% matched' in client.get("/").text
+
+
+def test_planned_build_pages_do_not_borrow_artist_progress(tmp_path):
+    from bp_work_server.project import ACTIVE, BUILDS
+
+    store = _store(tmp_path)
+    store.import_workflow(_workflow(tmp_path, "artist", _summary()))
+    client = TestClient(create_app(store))
+    assert client.get("/builds/unknown").status_code == 404
+    for key, build in BUILDS.items():
+        if key == ACTIVE:
+            continue
+        page = client.get("/builds/" + key)
+        assert page.status_code == 200 and build.name in page.text
+        assert 'id="byteValue">—' in page.text
+        assert 'id="step-artist">48.15% matched' in page.text
+        assert "Planned · No published measurements" in page.text
+        assert 'id="bytematchCard" aria-label="Byte matching" hidden' in page.text
+        assert 'id="phase-' + str(build.phase) + '"' in page.text

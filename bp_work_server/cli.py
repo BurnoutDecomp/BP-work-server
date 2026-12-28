@@ -5,6 +5,7 @@ import logging
 import os
 from pathlib import Path
 
+from bp_work_server.project import ACTIVE, BUILDS, publish_target
 from bp_work_server.store import WorkStore
 
 # Uvicorn's logging config wires up its own loggers and nothing else, so every
@@ -42,6 +43,10 @@ def main() -> None:
     import_p = sub.add_parser("import", help="Import ledger metadata from BP-Decomp_Workflow.")
     import_p.add_argument("workflow_root", help="Path to BP-Decomp_Workflow.")
     import_p.add_argument("--reset", action="store_true", help="Clear existing server data first.")
+
+    match_p = sub.add_parser("import-target", help="Publish a separate build's bytematch.json.")
+    match_p.add_argument("target", choices=[key for key in BUILDS if key != ACTIVE])
+    match_p.add_argument("progress_dir", type=Path)
 
     audits_p = sub.add_parser(
         "import-audits",
@@ -128,6 +133,11 @@ def main() -> None:
     if args.cmd == "init-db":
         store.migrate()
         print(f"database ready: {args.db}")
+        return
+
+    if args.cmd == "import-target":
+        count = publish_target(store, args.target, args.progress_dir)
+        print(f"{args.target}: {count} functions imported (0 if unchanged)")
         return
 
     if args.cmd == "import":

@@ -30,11 +30,11 @@
 
   // A function's state in the last column, as the function list names it.
   const FUNCTION_STATES = {
-    exact: "exact", sdk: "XDK library", missing: "no compiled body", unnamed: "not yet named",
+    exact: "exact", sdk: "SDK library", missing: "no compiled body", unnamed: "not yet named",
   };
 
   // Each row's figures: code bytes, the bytes that byte-match (exact from our source, or
-  // linked from an XDK library), the exact ones alone, how alike by fuzzy match (exact
+  // linked from an SDK library), the exact ones alone, how alike by fuzzy match (exact
   // counted whole), functions, and the functions that match.
   function unitFigures(unit) {
     return {
@@ -97,13 +97,13 @@
       const fn = node.fn;
       const state = fn.status === "nonmatching" ? `not matching, ${Number(fn.score || 0).toFixed(1)}% alike`
         : FUNCTION_STATES[fn.status] || fn.status;
-      return `${node.name} · ${state} · ARTIST ${fn.artist} · ${number(fn.size)} bytes`;
+      return `${node.name} · ${state} · Address ${fn.artist} · ${number(fn.size)} bytes`;
     }
     const label = node.kind === "unit" ? node.tuId : node.name;
     const sdk = node.matched - node.exact;
     return `${label} · ${number(node.matchedFuncs)} of ${number(node.functions)} functions match ` +
-      `(${number(node.exactFuncs)} exact, ${number(node.sdkFuncs)} XDK library) · ${fmtBytes(node.matched)} of ` +
-      `${fmtBytes(node.bytes)} of code matches (${fmtBytes(node.exact)} exact, ${fmtBytes(sdk)} XDK library) · ` +
+      `(${number(node.exactFuncs)} exact, ${number(node.sdkFuncs)} SDK library) · ${fmtBytes(node.matched)} of ` +
+      `${fmtBytes(node.bytes)} of code matches (${fmtBytes(node.exact)} exact, ${fmtBytes(sdk)} SDK library) · ` +
       `${share(node.fuzzy + sdk, node.bytes).toFixed(1)}% alike, counting fuzzy matches`;
   }
 

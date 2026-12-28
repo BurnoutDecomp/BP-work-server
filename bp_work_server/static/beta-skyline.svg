@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" fill="#211914">
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+      <circle cx="2.5" cy="2.5" r=".95" fill="#9b450c"/>
+    </pattern>
+    <pattern id="windows" width="9" height="7" patternUnits="userSpaceOnUse">
+      <path d="M1 1h5v2H1z" fill="#ffda74"/>
+    </pattern>
+    <linearGradient id="distance">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".38" stop-color="white"/>
+    </linearGradient>
+    <mask id="fade"><rect width="600" height="360" fill="url(#distance)"/></mask>
+    <linearGradient id="grain" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".35" stop-color="white"/>
+    </linearGradient>
+    <mask id="feather"><rect width="600" height="360" fill="url(#grain)"/></mask>
+  </defs>
+
+  <g mask="url(#fade)">
+    <circle cx="417" cy="196" r="152" fill="#ffdd7d"/>
+    <path fill="url(#dots)" opacity=".55" mask="url(#feather)" d="M69 319 279 1H146L0 222v97zM473 360 600 132v228z"/>
+    <path fill="#f3a927" d="m31 232 537-71-320 53zM96 266l472-71-254 52zm386-145L600 65v15z" opacity=".66"/>
+    <!-- Distant and middle waterfronts -->
+    <path fill="#cb7e1b" d="M0 308h48v-30h27v-19h23v26h14v-46h17v-6h15v33h16v-58h12v-8h8v8h14v37h9v-70h7v-8h9v-12h3v12h12v9h5v82h12v-42h37v39h9v-65h24v-17h11v18h12v24h19v-72h30v70h31v-29h16v-12h7v-34h5v34h25v-51h29v46h47v-70h18V72h4v26h25v262H0Z"/>
+    <path fill="#96511c" d="M0 336h40v-32h33v10h21v-24h35v-19h12v-50h19v-7h9v7h16v51h56v-48h18v-6h10v-51h8v-6h15v51h15v-22h17v72h13v-34h25v-33h17v-18h9v18h9v48h23v-35h21v-23h17v-16h38v65h53v-94h12v-10h18v11h14v-31h18v239H0Z"/>
+    <path fill="url(#windows)" opacity=".72" d="M145 227h30v41h-30zM274 173h10v38h-10zM345 237h15v51h-15zM549 158h20v48h-20z"/>
+    <!-- High rises -->
+    <path fill="#55321e" d="M257 318v-54h42v-42h13v-15h14v-25l11-8v-25h2v25l12 8v55h12v-13h9v-7h16v7h5v40h43v-24h15v-34h20v-61h13V83h10V70h8V36h3v34h14v10h6v12h8v107h16v-25h18v-15h4v16h8v51h21v123H257Z"/>
+    <path fill="#3b241b" d="M497 89h22v14h9v123h-31zm-169 96 10-7v74h-10zM560 180h16v65h-16Z"/>
+    <path fill="url(#windows)" opacity=".66" d="M488 90h7v99h-7zM502 108h22v76h-22zM477 152h7v46h-7zM342 188h6v46h-6zM373 232h11v33h-11zM552 185h18v33h-18z"/>
+    <path fill="#2c1e19" d="m18 342 118-29 12 3 65-19 18 6 36-12 33-4 16-21 27 1 11-11 20 1 21-5 41 13 22-11 40 14v-32h14v-12h21v13h14v19h16v-32h24v-17h13v153H0Z"/>
+    <!-- Bridge against the city -->
+    <g fill="none" stroke="#382117" stroke-width="2">
+      <path d="M-5 335Q35 328 88 269Q126 307 219 193Q265 270 386 242"/>
+      <path d="M21 324v21m17-31v25m17-38v33m16-47v43m34-52v41m17-41v37m18-47v42m19-56v52m19-66v61m20-84v77m42-75v67m22-49v42m21-35v30m23-26v19m24-16v11m24-11v8" stroke-width="1"/>
+    </g>
+    <path d="M84 268h7v92h-7zm129-78h12v160h-12zM0 340l405-104v10L0 350Z"/>
+    <path d="m0 349 405-99v4L0 352zM97 356l503-99v103H0Z"/>
+    <path d="m110 360 325-65 165-17v82Z" fill="#110f0d"/>
+  </g>
+</svg>

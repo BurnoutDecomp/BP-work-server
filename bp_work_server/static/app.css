@@ -1567,95 +1567,6 @@ main a:not([class]):hover,
   margin-bottom: 10px;
 }
 
-.vp-history {
-  min-height: 72px;
-}
-
-.vp-history svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.vp-history .vh-line {
-  fill: none;
-  stroke: var(--green);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.vp-history .vh-area {
-  fill: color-mix(in srgb, var(--green) 14%, transparent);
-}
-
-.vp-history .vh-dot {
-  fill: var(--green);
-}
-
-.vp-history .vh-dot:hover {
-  r: 4;
-}
-
-.vp-history .vh-axis {
-  fill: var(--faint);
-  font-size: 9px;
-}
-
-.vp-history .vh-empty {
-  padding: 16px 0 8px;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.vp-history .vh-paired-area {
-  fill: rgba(198, 185, 171, 0.14);
-}
-
-.vp-history .vh-clean-area {
-  fill: color-mix(in srgb, var(--green) 22%, transparent);
-}
-
-.vp-history .vh-line.vh-paired {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-
-.vp-history .vh-line.vh-clean {
-  stroke: var(--green);
-}
-
-.vp-history .vh-line.vh-nobody {
-  stroke: var(--red-bright);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 2;
-}
-
-.vp-shape-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.vp-shape-legend b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.vh-sw {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  vertical-align: -1px;
-  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
-}
-.vh-sw-paired { background: var(--muted); }
-.vh-sw-clean { background: var(--green); }
-.vh-sw-nobody { background: var(--red-bright); }
-
 /* ---------- Byte matching ---------- */
 .bm-areas > .b5-panel__header > small {
   max-width: 62ch;
@@ -3277,17 +3188,14 @@ html::-webkit-scrollbar-corner,
     flex-direction: column;
     align-items: stretch;
   }
-  /* byte matching: one column, the chart beside the recent matches under it */
+  /* The most recent matches stack below the overview on narrow screens. */
   .bm-overview {
     grid-template-columns: minmax(0, 1fr);
   }
   .bm-recent li:nth-child(n + 6) {
     display: none;
   }
-  .bm-side {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
+
 }
 
 @container wp-sections (max-width: 776px) {

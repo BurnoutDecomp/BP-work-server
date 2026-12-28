@@ -8,8 +8,8 @@ TUs.". So the server writes the same content into the page it sends, from the sa
 in the markup app.js draws, and app.js redraws it in place when it runs: a browser has it
 from the first paint, and nothing moves when the script arrives.
 
-Written in: the download sign, the summary rings with their legends and the licence, the
-Crash FM ticker; byte matching's ring, bars, status line, recent matches, history legend,
+Written in: the target, headline scores, licence and roadmap, the archive download sign,
+PC rings with their legends and the Crash FM ticker; byte matching's ring, bars, status line, recent matches, history legend,
 areas and function list, and the X360 tree's whole program and top level with the map's
 count; the console gaps' filters, files and largest gaps; each work list; the evolution
 chart's series, span and legend; the repository panel; the server time and the link-preview
@@ -40,13 +40,16 @@ from functools import lru_cache
 from html.parser import HTMLParser
 from typing import Any, Iterator
 
+from bp_work_server.github import REPO_REF
+from bp_work_server.history import pc_progress_points
+from bp_work_server.project import ACTIVE, BUILDS, PHASES, BuildProgress, build_options, roadmap, target_store
 from bp_work_server.services.dashboard import dashboard_state_for_page
 
 log = logging.getLogger(__name__)
 
 # index.html's description for link previews. The page sent says the same with the
 # headline figures in it.
-STATIC_DESCRIPTION = "Live progress dashboard for the Burnout Paradise decompilation project."
+STATIC_DESCRIPTION = "Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
 
 # Rows on the first page of each list: a phone's page (app.js pageRows). A wider window's
 # script makes it 25 or 50.
@@ -401,9 +404,6 @@ class Segment:
     display: str | None = None
 
 
-RING_METERS = {"tu": "meterUnits", "fn": "meterFuncs", "exe": "meterBuild", "bytematch": "meterMatch"}
-
-
 def set_donut(edits: Edits, ring_id: str, segments: list[Segment], percent: float, total_text: str) -> None:
     ring = edits.el(f"{ring_id}Ring")
     if ring is None:
@@ -425,9 +425,9 @@ def set_donut(edits: Edits, ring_id: str, segments: list[Segment], percent: floa
         )
         start += length
     edits.html(ring.find(cls="ring-segments"), "".join(circles))
-    edits.text(f"{ring_id}Percent", f"{fixed(percent)}%")
+    edits.text(f"{ring_id}Percent", f"{fixed(percent, 2 if ring_id == 'bytematch' else 1)}%")
     edits.attr(ring, "style", f"--p: {js_number(clamp(percent))}")
-    report_ring(edits, ring_id, percent)
+
     edits.text(f"{ring_id}Count", total_text)
     rows = []
     for seg in segments:
@@ -444,21 +444,20 @@ def set_donut(edits: Edits, ring_id: str, segments: list[Segment], percent: floa
     edits.html(f"{ring_id}Legend", "".join(rows))
 
 
-def report_ring(edits: Edits, ring_id: str, percent: float) -> None:
-    """The licence card's meter for a ring; the first ring also fills the header's chip."""
-    meter = edits.el(RING_METERS.get(ring_id))
-    if meter is None or not math.isfinite(percent):
-        return
+def score(edits: Edits, name: str, meter_id: str, percent: float, total: str) -> None:
     value = clamp(percent)
-    edits.attr(meter, "aria-valuenow", js_number(value))
-    edits.attr(meter, "data-b5-progress", js_number(value))
-    edits.attr(meter, "style", f"--b5-meter: {js_number(value / 100)}")
-    edits.text(meter.find(attr="data-b5-progress-label"), f"{trimmed(value)}%")
-    if ring_id == "tu":
-        edits.text("licenseChipValue", f"{fixed(percent)}%")
+    label = f"{fixed(value, 2)}%"
+    edits.text(f"{name}Value", label)
+    edits.text(f"{name}Total", total)
+    edits.attr(f"{name}Bar", "style", f"--score:{js_number(value)}%")
+    meter = edits.el(meter_id)
+    if meter:
+        edits.attr(meter, "aria-valuenow", js_number(value))
+        edits.attr(meter, "data-b5-progress", js_number(value))
+        edits.attr(meter, "style", f"--b5-meter: {js_number(value / 100)}")
+        edits.text(meter.find(attr="data-b5-progress-label"), label)
 
 
-# The game's license classes, on the share of translation units complete.
 LICENSE_RANKS = [
     (0, "Learner's permit", "L"),
     (20, "D-class license", "D"),
@@ -470,20 +469,76 @@ LICENSE_RANKS = [
 ]
 
 
-def render_license(edits: Edits, complete: float, tus: float, source_commit: Any) -> None:
-    percent = complete / tus * 100 if tus else 0
-    rank = next((r for r in reversed(LICENSE_RANKS) if percent >= r[0]), LICENSE_RANKS[0])
-    upcoming = next((r for r in LICENSE_RANKS if r[0] > percent), None)
-    for target, value in (("licenseRank", rank[1]), ("licenseClass", rank[2]),
-                          ("licenseChipRank", rank[1]), ("licenseChipClass", rank[2])):
-        edits.text(target, value)
+def render_headlines(edits: Edits, summary: dict, key: str, now: datetime) -> None:
+    totals, meta = summary["totals"], summary["meta"]
+    whole, objects = totals.get("all", {}), totals.get("objects", {})
+    percent = summary.get("percent", {})
+    matched, size = num(whole.get("matched_bytes")), num(whole.get("bytes"))
+    value = num(percent.get("image_bytes"))
+    score(edits, "byte", "meterMatch", value, f"{fmt_int(matched)} / {fmt_int(size)} bytes")
+    score(edits, "function", "meterFuncs", num(percent.get("matched_functions")),
+          f"{fmt_int(whole.get('matched'))} / {fmt_int(whole.get('functions'))} functions")
+    sources, compiled = num(objects.get("sources")), num(objects.get("compiled"))
+    if sources:
+        score(edits, "compile", "meterBuild", compiled / sources * 100,
+              f"{fmt_int(compiled)} / {fmt_int(sources)} native sources")
+    edits.text(f"step-{key}", f"{fixed(value, 2)}% matched")
+    edits.text("licenseChipValue", f"{fixed(value, 2)}%")
+    commit = str(meta.get("verified_commit") or meta.get("b5_commit") or "")[:10]
+    verified = bool(meta.get("verified_commit"))
+    stamp = meta.get("verified_at") if verified else meta.get("generated_at")
+    label = "Last verified" if verified else "Published"
+    if commit:
+        edits.text("targetVerification", f"{label} · {commit} · {rel_time(stamp, now)}")
+        edits.attr("targetVerification", "title", fmt_time(stamp))
+        edits.text("licenseNumber", f"No. {commit}")
+    # Rank thresholds use the raw byte counts, never the rounded headline.
+    share = matched / size * 100 if size else 0
+    rank = next(r for r in reversed(LICENSE_RANKS) if share >= r[0])
+    upcoming = next((r for r in LICENSE_RANKS if r[0] > share), None)
+    for target, text in (("licenseRank", rank[1]), ("licenseClass", rank[2]),
+                         ("licenseChipRank", rank[1]), ("licenseChipClass", rank[2])):
+        edits.text(target, text)
     if upcoming:
-        needed = max(0, math.ceil(upcoming[0] / 100 * tus) - complete)
-        edits.text("licenseNext", f"Next: {upcoming[1]} at {upcoming[0]}% · {fmt_int(needed)} "
-                                  f"{'unit' if needed == 1 else 'units'} to go")
+        needed = math.ceil(upcoming[0] * size / 100) - matched
+        edits.text("licenseNext", f"{upcoming[1]} at {upcoming[0]}% · {fmt_int(needed)} bytes to go")
     else:
-        edits.text("licenseNext", "Every unit complete: Paradise City is rebuilt.")
-    edits.text("licenseNumber", f"No. {str(source_commit)[:10]}" if source_commit else "No. —")
+        edits.text("licenseNext", "Every catalogued code byte matches.")
+    render_ticker(edits, summary.get("recent", []), now)
+
+
+def render_project(edits: Edits, key: str, summary: dict | None,
+                   targets: dict[str, BuildProgress], now: datetime) -> None:
+    build = BUILDS[key]
+    edits.attr("overview", "data-target", key)
+    edits.attr("legacy", "data-ref", REPO_REF)
+    edits.html("buildOptions", build_options(key, targets))
+    edits.html("historyBuildOptions", build_options(key, targets, history=True))
+    edits.html("historyIcon", targets[key].icon(key))
+    edits.text("targetName", build.name)
+    edits.text("targetPlatform", build.platform)
+    edits.text("historyTarget", build.label)
+    edits.text("matchingLabel", build.label)
+    for other, progress in targets.items():
+        if other != key and progress.percent is not None:
+            edits.text(f"step-{other}", f"{fixed(progress.percent, 2)}% matched")
+    if key != ACTIVE:
+        edits.text("phaseLabel", f"Phase {build.phase:02} / {PHASES[build.phase - 1]}")
+        edits.text("projectIntro", build.objective)
+        edits.text("targetKicker", "Reconstruction target")
+        edits.text("matchIntro", "Each compiled function is compared with this build’s original code.")
+        if not (summary or {}).get("available"):
+            edits.text("targetVerification", "Planned · No published measurements")
+    if summary and summary.get("available"):
+        render_headlines(edits, summary, key, now)
+    elif summary is not None:
+        for part in ("bytematchCard", "ticker", "headlines", "licenseChip", "recentLink", "matchPanel", "matchDetails"):
+            edits.attr(part, "hidden", True)
+        edits.attr("noMeasurement", "hidden", None)
+        edits.attr("exploreAction", "href", "/" if key != ACTIVE else "#bytematch")
+        edits.text("exploreAction", "Current progress" if key != ACTIVE else "View status")
+        if key == ACTIVE:
+            edits.text("noMeasurement", "No measurements have been published for this build yet.")
 
 
 # ---------------------------------------------------------------- the work state
@@ -491,9 +546,8 @@ def render_license(edits: Edits, complete: float, tus: float, source_commit: Any
 def render(edits: Edits, data: dict[str, Any], now: datetime) -> None:
     totals = data.get("totals") or {}
     counts = data.get("counts") or {}
-    # refresh() says Live once the state arrives; the page has it already
     edits.attr("connection", "data-tone", "success")
-    edits.text("connectionText", "Live")
+    edits.text("connectionText", "Archived PC records")
     edits.text("subtitle", f"{fmt_int(totals.get('tus'))} translation units · {fmt_int(totals.get('funcs'))} functions")
     tus = num(totals.get("tus"))
     external_tus = num(first_present(totals.get("external_tus"), counts.get("external")))
@@ -508,7 +562,6 @@ def render(edits: Edits, data: dict[str, Any], now: datetime) -> None:
         Segment("todo", counts.get("todo"), "grey"),
     ], complete / tus * 100 if tus else 0, f"{fmt_int(complete)} / {fmt_int(tus)} complete")
     ledger = data.get("ledger_evidence") or {}
-    render_license(edits, complete, tus, ledger.get("source_commit"))
 
     funcs = num(totals.get("funcs"))
     covered = num(totals.get("done_funcs")) + num(totals.get("external_funcs"))
@@ -558,15 +611,14 @@ def render(edits: Edits, data: dict[str, Any], now: datetime) -> None:
     ], available / tus * 100 if tus else 0, f"{fmt_int(available)} / {fmt_int(tus)} available")
 
     edits.text("activeGoal", data.get("active_goal") or "Whole program")
-    edits.text("serverTime", fmt_time(data.get("server_time")))
+    edits.text("serverTime", "Records retrieved " + fmt_time(data.get("server_time")))
 
     profiles = data.get("actor_profiles") or {}
     render_agents(edits, data.get("agents") or [], data.get("attribution_cache") or {}, profiles, now)
     render_active_work(edits, data.get("active_work") or [], profiles)
     render_queue(edits, (data.get("next") or {}).get("items") or [])
-    events = sorted(data.get("recent_events") or [], key=lambda event: (event_sort_time(event), event.get("id") or 0),
-                    reverse=True)
-    render_ticker(edits, events, now)
+    recorded = (e for e in data.get("recent_events") or [] if not (e.get("action") or "").startswith("bytematch"))
+    events = sorted(recorded, key=lambda event: (event_sort_time(event), event.get("id") or 0), reverse=True)
     render_events(edits, events, profiles)
     render_goals(edits, data.get("goals") or [])
     render_blocked(edits, data.get("blocked") or [])
@@ -694,22 +746,13 @@ def ticker_item(title: str, rest: str) -> str:
 
 
 def render_ticker(edits: Edits, events: list[dict], now: datetime) -> None:
-    """Crash FM: the newest events. app.js lays them twice over, the copy hidden from
+    """Crash FM: the newest matches. app.js lays them twice over, the copy hidden from
     assistive technology, so the crawl loops without a seam; it reaches the loop minutes
     after app.js has run, so the page sends them once and a reader of the text reads
     them once."""
-    latest = events[:14]
-    if not latest:
-        edits.html("tickerTrack", ticker_item("Quiet", "no events on the work server yet"))
-        edits.attr("tickerTrack", "style", "animation: none;")
-        return
-    items = []
-    for event in latest:
-        tu_id = event.get("tu_id")
-        where = str(tu_id).split("/")[-1] if tu_id and tu_id != "None" else ""
-        rest = " · ".join(part for part in (event.get("agent") or "server", where, rel_time(event.get("ts"), now)) if part)
-        items.append(ticker_item(event.get("action") or "event", rest))
-    edits.html("tickerTrack", "".join(items))
+    items = [ticker_item("Matched", f"{r.get('name') or r.get('artist')} · {rel_time(r.get('at'), now)}")
+             for r in events[:14]]
+    edits.html("tickerTrack", "".join(items) or ticker_item("Quiet", "No recent matches"))
 
 
 def render_goals(edits: Edits, goals: list[dict]) -> None:
@@ -754,10 +797,10 @@ class ByteState:
 
 BM_STATES = [
     ByteState("exact", "exact", "green", "done",
-              "The same bytes as ARTIST outside the fields the linker fills in, with the same callees and constants. "
+              "The same bytes as the original outside the fields the linker fills in, with the same callees and constants. "
               "Click: newest first."),
-    ByteState("sdk", "XDK library", "purple", "external",
-              "Byte-identical to a function of the XDK's own libraries: linked, never written."),
+    ByteState("sdk", "SDK library", "purple", "external",
+              "Byte-identical to a function of the platform’s libraries: linked, never written."),
     ByteState("nonmatching", "compiled, not matching", "amber", "compiled",
               "The native tree compiles a body for it, but the instructions differ. Click: closest to matching first."),
     ByteState("missing", "no compiled body", "crimson", "blocked",
@@ -767,7 +810,7 @@ BM_STATES = [
 ]
 
 
-def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
+def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime, label: str, branch: str) -> None:
     counts = summary.get("status_counts") or {}
     whole = (summary.get("totals") or {}).get("all") or {}
     set_donut(edits, "bytematch", [
@@ -775,38 +818,30 @@ def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime) -> No
                 fmt_bytes((counts.get(st.key) or {}).get("bytes")))
         for st in BM_STATES
     ], num((summary.get("percent") or {}).get("image_bytes")),
-        f"{fmt_bytes(whole.get('matched_bytes'))} / {fmt_bytes(whole.get('bytes'))} of code matches ARTIST")
-    render_bytematch_facts(edits, summary, now)
+        f"{fmt_bytes(whole.get('matched_bytes'))} / {fmt_bytes(whole.get('bytes'))} of code matches {label}")
+    render_bytematch_facts(edits, summary, now, branch)
     render_bytematch_history(edits, summary.get("history") or [])
-    render_bytematch_recent(edits, summary.get("recent") or [], now)
+    render_bytematch_recent(edits, summary.get("recent") or [], now, label, branch)
     render_bytematch_areas(edits, summary.get("areas") or [])
     render_bytematch_chips(edits, counts)
 
 
 def render_bytematch_history(edits: Edits, history: list[dict]) -> None:
-    """The chart's legend, under a placeholder of the chart's height: app.js draws the lines
-    to the box's width, which the server does not know, and the box keeps its height."""
-    points = [point for point in history if point.get("functions") is not None][-365:]
-    if len(points) < 2:
-        first = points[0] if points else None
-        edits.html("bytematchHistory", '<div class="muted-text vh-empty">' + esc(
-            f"One published summary so far (x360 {str(first.get('commit') or '')[:10]}: {fmt_int(first.get('exact'))} "
-            f"exact of {fmt_int(first.get('functions'))}). The lines start with the next one." if first
-            else "No summary published yet.") + "</div>")
+    """The published source series. JS loads the complete series on demand."""
+    points = [p for p in history if p.get("bytes") and p.get("exact_bytes") is not None]
+    unit = "bytes"
+    if not points:
+        points = [p for p in history if p.get("functions") and p.get("exact") is not None]
+        unit = "functions"
+    if not points:
+        edits.text("bytematchHistory", "No source history published yet.")
         return
-
-    def value(point: dict, key: str) -> float:
-        return num(point.get("exact")) + num(point.get("nonmatching")) if key == "compiled" else num(point.get(key))
-
-    start, end = points[0], points[-1]
-    items = "".join(
-        f'<span class=""><span class="vh-sw {cls}"></span> {label} {fmt_int(value(start, key))} → '
-        f"{fmt_int(value(end, key))}</span>"
-        for cls, label, key in (("vh-sw-paired", "compiled bodies", "compiled"), ("vh-sw-clean", "exact", "exact"),
-                                ("vh-sw-nobody", "no compiled body", "missing"))
-    )
-    edits.html("bytematchHistory", '<svg viewBox="0 0 320 96" style="height: 96px" aria-hidden="true"></svg>'
-                                   f'<div class="vp-shape-legend">{items}</div>')
+    field = "exact_bytes" if unit == "bytes" else "exact"
+    initial, latest = (fixed(100 * num(p[field]) / num(p[unit]), 2) for p in (points[0], points[-1]))
+    edits.text("bytematchHistory", f"{initial}% → {latest}% exact source {unit} · {len(points)} recent runs")
+    start, end = (parse_time(p.get("imported_at") or p.get("generated_at")) for p in (points[0], points[-1]))
+    if start and end:
+        edits.text("matchHistoryCount", f"Recent reports · {start.date()} → {end.date()}")
 
 
 def render_bytematch_areas(edits: Edits, areas: list[dict]) -> None:
@@ -849,15 +884,16 @@ def render_bytematch_chips(edits: Edits, counts: dict[str, Any]) -> None:
     ))
 
 
-def render_bytematch_list(edits: Edits, page: dict[str, Any], measured: bool, repo: dict[str, str], now: datetime) -> None:
+def render_bytematch_list(edits: Edits, page: dict[str, Any], measured: bool, repo: dict[str, str],
+                          now: datetime, label: str, branch: str) -> None:
     items = page.get("items") or []
     total = int(num(page.get("total")))
     cards = [] if items else [f'<div class="muted-text">{"No functions match." if measured else "Nothing measured yet."}</div>']
     states = {st.key: st for st in BM_STATES}
     for item in items:
-        meta = esc(f"ARTIST {js_string(item.get('artist'))} · {fmt_int(item.get('size'))} bytes")
+        meta = esc(f"{label} {js_string(item.get('artist'))} · {fmt_int(item.get('size'))} bytes")
         if item.get("source"):
-            href = f"https://github.com/{repo['owner']}/{repo['name']}/blob/x360/{item['source']}"
+            href = f"https://github.com/{repo['owner']}/{repo['name']}/blob/{branch}/{item['source']}"
             meta += f' · <a href="{esc(href)}" target="_blank" rel="noopener">{esc(item["source"])}</a>'
         elif item.get("tu"):
             meta += esc(f" · {item['tu']}")
@@ -883,13 +919,13 @@ def render_bytematch_list(edits: Edits, page: dict[str, Any], measured: bool, re
         edits.attr("bmPageNext", "disabled", True)
 
 
-def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
+def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime, branch: str) -> None:
     meta = summary.get("meta") or {}
     if meta.get("b5_commit"):
         edits.attr("bytematchStamp", "hidden", None)
         edits.attr("bytematchStamp", "title", f"summary built {fmt_time(meta.get('generated_at'))}"
                    + (f" · {meta['toolchain']}" if meta.get("toolchain") else ""))
-        edits.text("bytematchStamp", f"x360 {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
+        edits.text("bytematchStamp", f"{branch} {str(meta['b5_commit'])[:10]} · {rel_time(meta.get('generated_at'), now)}")
     percent = summary.get("percent") or {}
     totals = summary.get("totals") or {}
     counts = summary.get("status_counts") or {}
@@ -915,14 +951,14 @@ def render_bytematch_facts(edits: Edits, summary: dict[str, Any], now: datetime)
         "bytematchFacts",
         f'<div class="b5-meter bm-meter bm-meter--split" data-tone="info" '
         f'style="--bm-exact: {js_number(exact_pct)}%; --bm-fuzzy: {js_number(fuzzy_pct)}%;" '
-        f'title="{esc(title)}"><span class="b5-meter__label">Our code at a glance</span> '
+        f'title="{esc(title)}"><span class="b5-meter__label">Source similarity · includes fuzzy matches</span> '
         f'<span class="b5-meter__value">{fixed(fuzzy_pct)}%</span> <span class="b5-meter__bar" aria-hidden="true">'
         f'</span> <small class="bm-meter__note">{note}</small></div>',
     )
-    render_bytematch_status(edits, summary, now)
+    render_bytematch_status(edits, summary, now, branch)
 
 
-def render_bytematch_status(edits: Edits, summary: dict[str, Any], now: datetime) -> None:
+def render_bytematch_status(edits: Edits, summary: dict[str, Any], now: datetime, branch: str) -> None:
     """The measurement's own state in one quiet line; only a problem takes a colour."""
     meta = summary.get("meta") or {}
     objects = (summary.get("totals") or {}).get("objects") or {}
@@ -937,7 +973,7 @@ def render_bytematch_status(edits: Edits, summary: dict[str, Any], now: datetime
         failed = sources - num(objects.get("compiled"))
         add(f"{fmt_int(failed)} of {fmt_int(sources)} objects fail to compile" if failed
             else f"all {fmt_int(sources)} native sources compile",
-            f"{fmt_int(sources)} native sources measured with the XDK compiler.", "danger" if failed else None)
+            f"{fmt_int(sources)} native sources measured with the native compiler.", "danger" if failed else None)
     if num(objects.get("stale")):
         add(f"{fmt_int(objects.get('stale'))} measured before a source change",
             "Records whose source file changed on the branch since it was measured. "
@@ -946,23 +982,23 @@ def render_bytematch_status(edits: Edits, summary: dict[str, Any], now: datetime
         # unknown (null) is neither behind nor known to be current
         behind = None if meta.get("behind") is None else num(meta.get("behind"))
         verified_at = meta.get("verified_at")
-        proven = f"x360 {str(meta['verified_commit'])[:7]}" + (f", {rel_time(verified_at, now)}" if verified_at else "")
+        proven = f"{branch} {str(meta['verified_commit'])[:7]}" + (f", {rel_time(verified_at, now)}" if verified_at else "")
         add(f"{fmt_int(behind)} commits since the last full refresh ({proven})" if behind
             else f"{'records last proven' if behind is None else 'every record proven'} at {proven}",
-            f"Every record was last proven current at x360 {str(meta['verified_commit'])[:10]}"
+            f"Every record was last proven current at {branch} {str(meta['verified_commit'])[:10]}"
             + (f" ({fmt_time(verified_at)})" if verified_at else "") + ".", "warning" if behind else None)
     edits.html("bytematchStatus", " · ".join(parts))
 
 
-def render_bytematch_recent(edits: Edits, recent: list[dict], now: datetime) -> None:
+def render_bytematch_recent(edits: Edits, recent: list[dict], now: datetime, label: str, branch: str) -> None:
     if not recent:
         edits.html("bytematchRecent", '<div class="muted-text">No function has matched yet.</div>')
         return
     items = []
     for match in recent[:7]:
-        title = (f"first exact {fmt_time(match.get('at'))} at x360 {str(match.get('commit') or '')[:10]}"
+        title = (f"first exact {fmt_time(match.get('at'))} at {branch} {str(match.get('commit') or '')[:10]}"
                  + (f" · {match['source']}" if match.get("source") else ""))
-        meta = (f"ARTIST {js_string(match.get('artist'))} · {js_string(match.get('size'))} bytes · "
+        meta = (f"{label} {js_string(match.get('artist'))} · {js_string(match.get('size'))} bytes · "
                 f"{rel_time(match.get('at'), now)}")
         items.append(
             f'<li title="{esc(title)}"><span class="top-n">{fmt_compact(match.get("size"))}</span><div>'
@@ -1047,8 +1083,8 @@ def tree_describe(node: dict[str, Any]) -> str:
     sdk = node["matched"] - node["exact"]
     label = node["tuId"] if node["kind"] == "unit" else node["name"]
     return (f"{label} · {fmt_int(node['matchedFuncs'])} of {fmt_int(node['functions'])} functions match "
-            f"({fmt_int(node['exactFuncs'])} exact, {fmt_int(node['sdkFuncs'])} XDK library) · {fmt_bytes(node['matched'])} "
-            f"of {fmt_bytes(node['bytes'])} of code matches ({fmt_bytes(node['exact'])} exact, {fmt_bytes(sdk)} XDK library) · "
+            f"({fmt_int(node['exactFuncs'])} exact, {fmt_int(node['sdkFuncs'])} SDK library) · {fmt_bytes(node['matched'])} "
+            f"of {fmt_bytes(node['bytes'])} of code matches ({fmt_bytes(node['exact'])} exact, {fmt_bytes(sdk)} SDK library) · "
             f"{fixed(share(node['fuzzy'] + sdk, node['bytes']))}% alike, counting fuzzy matches")
 
 
@@ -1520,16 +1556,12 @@ EVOLUTION_SERIES = [
     ("Executable", "tu_available", "available in build", "#d9cfc0"),
     ("Executable", "tu_source_linked", "linked source", "#57a8e0"),
     ("Executable", "tu_external_build", "external provider", "#b294df"),
-    ("Byte matching (X360)", "bm_exact", "exact functions", "#6fcf57"),
-    ("Byte matching (X360)", "bm_nonmatching", "compiled, not matching", "#d7742a"),
-    ("Byte matching (X360)", "bm_exact_bytes", "exact code bytes", "#3ec9b0"),
 ]
-EVOLUTION_DEFAULT_ON = ("tu_done", "funcs_done", "tu_linked", "bm_exact", "bm_exact_bytes")
+EVOLUTION_DEFAULT_ON = ("tu_done", "funcs_done", "tu_linked")
 # The page opens on Shares: each series over its own total (the `of` of app.js). The two
 # totals themselves have none, so they are counts only and their chips are disabled.
 EVOLUTION_TOTALS = {
     "tu_total": None, "funcs_total": None,
-    "bm_exact": "bm_functions", "bm_nonmatching": "bm_functions", "bm_exact_bytes": "bm_bytes",
 }
 
 
@@ -1540,7 +1572,7 @@ def _evolution_total(key: str) -> str | None:
 
 
 def render_evolution(edits: Edits, history: list[dict]) -> None:
-    """app.js renderEvolution() without the chart's lines, which it draws to the window."""
+    """The PC archive legend and initial date span before the chart is drawn."""
     groups: dict[str, list[str]] = {}
     for group, key, label, color in EVOLUTION_SERIES:
         counts_only = _evolution_total(key) is None
@@ -1554,8 +1586,8 @@ def render_evolution(edits: Edits, history: list[dict]) -> None:
         for group, chips in groups.items()))
     points = [point for point in history if parse_time(point.get("ts"))]
     if points:
-        days = js_round((parse_time(points[-1]["ts"]) - parse_time(points[0]["ts"])).total_seconds() / 86400) + 1
-        edits.text("evolutionCount", f"{fmt_int(days)} days · {points[0].get('date')} → {points[-1].get('date')}")
+        days = (parse_time(points[-1]["ts"]).date() - parse_time(points[0]["ts"]).date()).days + 1
+        edits.text("evolutionCount", f"{fmt_int(days)} {'day' if days == 1 else 'days'} · {points[0].get('date')} → {points[-1].get('date')}")
     if len(points) < 2:
         edits.html("evolutionChart", '<div class="muted-text vh-empty">' + (
             "Not enough points in this range yet." if history
@@ -1581,39 +1613,32 @@ def render_evolution(edits: Edits, history: list[dict]) -> None:
 
 # ---------------------------------------------------------------- the page
 
-def describe(state: dict[str, Any] | None, summary: dict[str, Any] | None) -> str | None:
-    """The link-preview description, with the headline figures."""
-    figures = []
-    if state:
-        totals, counts = state.get("totals") or {}, state.get("counts") or {}
-        tus, funcs = num(totals.get("tus")), num(totals.get("funcs"))
-        if tus:
-            complete = num(totals.get("done_tus")) + num(first_present(totals.get("external_tus"), counts.get("external")))
-            figures.append(f"{fixed(complete / tus * 100)}% of translation units complete")
-        if funcs:
-            covered = num(totals.get("done_funcs")) + num(totals.get("external_funcs"))
-            figures.append(f"{fixed(covered / funcs * 100)}% of functions covered")
+def describe(key: str, summary: dict | None) -> str:
+    build = BUILDS[key]
     if summary and summary.get("available"):
         matched = num((summary.get("percent") or {}).get("image_bytes"))
-        figures.append(f"{fixed(matched)}% of the Xbox 360 code bytes matching the original")
-    if not figures:
-        return None
-    return f"{STATIC_DESCRIPTION.removesuffix('.')}: {', '.join(figures)}."
+        return f"BurnoutDecomp — {build.label}. {fixed(matched, 2)}% of catalogued code bytes matched. Follow the roadmap to Frankenstein Beta."
+    return STATIC_DESCRIPTION if key == ACTIVE else f"BurnoutDecomp — {build.label}. {build.objective}"
 
 
 def repository(github: dict[str, Any] | None) -> dict[str, str]:
     """The decomp repository the page links into (app.js state.repo)."""
     repo = (github or {}).get("repo") or {}
     return {"owner": repo.get("owner") or "BurnoutDecomp", "name": repo.get("name") or "b5-decomp",
-            "ref": repo.get("ref") or "dev"}
+            "ref": repo.get("ref") or "x360"}
 
 
 def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
     """index.html with everything in `data` written in: the dashboard state ("state"), the
     GitHub overview ("github") and the page's reads (read_page). A read that is missing or
     None leaves its part of the page as index.html has it."""
+    key = data.get("target", ACTIVE)
+    source = source.replace("BurnoutDecomp — Burnout Paradise Decompilation", "BurnoutDecomp — " + esc(BUILDS[key].label))
+    targets = {**data.get("targets", {}), key: BuildProgress.from_summary(data.get("bytematch"))}
+    source = source.replace('<div class="phases" id="phases">', '<div class="phases" id="phases">' + roadmap(key, targets))
     edits = Edits(source)
     state, summary, github = data.get("state"), data.get("bytematch"), data.get("github")
+    render_project(edits, key, summary, targets, now)
     repo = repository(github)
     measured = bool(summary and summary.get("available"))
     audit = (state or {}).get("audit") or {}
@@ -1622,10 +1647,12 @@ def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
         render_evidence_summary(edits, audit, now)
     if data.get("builds"):
         render_download(edits, data["builds"], now)
+    label = "ARTIST" if key == ACTIVE else BUILDS[key].name
+    branch = ((summary or {}).get("meta") or {}).get("branch") or ("x360" if key == ACTIVE else key)
     if measured:
-        render_bytematch(edits, summary, now)
+        render_bytematch(edits, summary, now, label, branch)
     if summary is not None and data.get("bytematch_functions") is not None:
-        render_bytematch_list(edits, data["bytematch_functions"], measured, repo, now)
+        render_bytematch_list(edits, data["bytematch_functions"], measured, repo, now, label, branch)
     if (data.get("bytematch_map") or {}).get("units"):
         render_x360_tree(edits, data["bytematch_map"])
     if data.get("gap_files") is not None:
@@ -1633,11 +1660,11 @@ def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
     if data.get("gap_top") is not None:
         render_evidence_top(edits, data["gap_top"])
     if data.get("history") is not None:
-        render_evolution(edits, data["history"])
+        render_evolution(edits, pc_progress_points(data["history"]))
     if github:
         render_github(edits, github, repo, now)
     page = edits.render()
-    description = describe(state, summary)
+    description = describe(key, summary)
     if description:
         page = page.replace(f'content="{STATIC_DESCRIPTION}"', f'content="{esc(description)}"')
     return page
@@ -1652,16 +1679,36 @@ PAGE_GITHUB_WAIT = 1.5
 
 
 def read_page(store: Any) -> dict[str, Any]:
-    """What the page shows besides the dashboard state, read as app.js asks for it on load.
-    A read that fails is left out, and its part of the page with it."""
-    from bp_work_server.routes.downloads import list_builds  # the /api/builds reply itself
-
+    """Only native matching is loaded on the initial project page."""
     reads: dict[str, Any] = {}
+    for key in BUILDS:
+        if key == ACTIVE:
+            continue
+        other = target_store(store, key)
+        if other.db_path.is_file():
+            try:
+                reads.setdefault("targets", {})[key] = BuildProgress.from_summary(other.bytematch_summary())
+            except Exception:
+                log.exception("cannot read build %s", key)
     for name, read in (
         ("bytematch", store.bytematch_summary),
-        ("builds", lambda: list_builds(store=store).model_dump(mode="json")),
         ("bytematch_functions", lambda: store.bytematch_functions(sort="size", order="desc", limit=LIST_ROWS, offset=0)),
         ("bytematch_map", store.bytematch_map),
+    ):
+        try:
+            reads[name] = read()
+        except Exception:
+            log.exception("the page's %s read failed", name)
+    return reads
+
+
+def archive_reads(store: Any) -> dict[str, Any]:
+    """Server-rendered fallback when JavaScript is unavailable."""
+    from bp_work_server.routes.downloads import list_builds
+
+    reads = {}
+    for name, read in (
+        ("builds", lambda: list_builds(store=store).model_dump(mode="json")),
         ("gap_files", lambda: store.audit_files(gaps_only=True, sort="weight", order="desc", limit=LIST_ROWS, offset=0)),
         ("gap_top", lambda: store.audit_top("MISSING_CASE", 12)),
         ("history", lambda: store.history_points(None)["points"]),
@@ -1669,7 +1716,7 @@ def read_page(store: Any) -> dict[str, Any]:
         try:
             reads[name] = read()
         except Exception:
-            log.exception("the page's %s read failed", name)
+            log.exception("archive read failed for %s", name)
     return reads
 
 
@@ -1707,11 +1754,29 @@ async def github_for_page(app: Any, wait: float = PAGE_GITHUB_WAIT) -> dict[str,
         return last
 
 
-async def dashboard_page(app: Any, source: str) -> str:
+def build_reads(store: Any, key: str) -> dict:
+    other = target_store(store, key)
+    if not other.db_path.is_file():
+        return {"bytematch": {"available": False}, "bytematch_functions": None, "bytematch_map": None}
+    return {"bytematch": other.bytematch_summary(), "bytematch_map": other.bytematch_map(),
+            "bytematch_functions": other.bytematch_functions(limit=LIST_ROWS)}
+
+
+async def dashboard_page(app: Any, source: str, target: str = ACTIVE, archive: bool = False) -> str:
     """The page to send: index.html with everything written in, or as it is if that fails."""
     try:
-        state, reads, github = await asyncio.gather(dashboard_state_for_page(app), page_reads(app), github_for_page(app))
-        return fill_page(source, {**reads, "state": state, "github": github}, datetime.now(timezone.utc))
+        reads, github = await asyncio.gather(page_reads(app), github_for_page(app))
+        data = {**reads, "github": github, "target": target}
+        if archive:
+            data["state"], archive_data = await asyncio.gather(
+                dashboard_state_for_page(app), asyncio.to_thread(archive_reads, app.state.store)
+            )
+            data.update(archive_data)
+            source = source.replace('<details id="legacy">', '<details id="legacy" open>')
+        if target != ACTIVE:
+            data["targets"] = {**reads.get("targets", {}), ACTIVE: BuildProgress.from_summary(reads.get("bytematch"))}
+            data.update(await asyncio.to_thread(build_reads, app.state.store, target))
+        return fill_page(source, data, datetime.now(timezone.utc))
     except Exception:
         log.exception("the dashboard page went out without its figures")
         return source

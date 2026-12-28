@@ -116,7 +116,7 @@ def make_client(tmp_path) -> TestClient:
 def test_the_page_is_sent_with_the_figures_in_it(tmp_path):
     client = make_client(tmp_path)
 
-    page = client.get("/")
+    page = client.get("/?archive=true")
 
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-cache" and page.headers["vary"] == "User-Agent"
@@ -126,13 +126,13 @@ def test_the_page_is_sent_with_the_figures_in_it(tmp_path):
     assert '<div class="metric-total" id="tuCount">1 / 2 complete</div>' in text
     assert '<span class="lg-label">done</span> <span class="lg-n">1</span> <span class="lg-pct">50.0%</span>' in text
     assert 'class="ring-seg seg-green lead" data-index="0"' in text
-    assert '<span id="connectionText">Live</span>' in text
-    assert '<span class="b5-license-chip__value" id="licenseChipValue">50.0%</span>' in text
+    assert '<span id="connectionText">Archived PC records</span>' in text
+    assert '<span class="b5-license-chip__value" id="licenseChipValue">—</span>' in text
     # the queue's first page, not "No available TUs."
     assert '<div id="nextQueue" class="queue"><div class="queue-row clickable">' in text
     assert "No available TUs." not in text
-    assert 'name="description"\n      content="Live progress dashboard for the Burnout Paradise decompilation project: ' \
-           '50.0% of translation units complete, 50.0% of functions covered."' in text
+    assert page_service.STATIC_DESCRIPTION in text
+    assert 'id="headlines" class="headlines" aria-label="Reconstruction progress" hidden' in text
     # the store's empty lists, as app.js words them: nothing published, measured or audited
     assert '<div id="downloadSlot" class="wp-download" hidden></div>' in text
     assert "Nothing measured yet." in text and "No audit has been imported yet." in text
@@ -140,17 +140,17 @@ def test_the_page_is_sent_with_the_figures_in_it(tmp_path):
     # the repository panel waits for a GitHub overview, which the page never asks for first
     assert '<p id="repoDesc" class="gh-desc">Loading repository…</p>' in text
     # every element app.js looks up is still there, once
-    assert set(template_ids(text)) == set(template_ids(template()))
+    assert set(template_ids(template())) <= set(template_ids(text))
 
 
 def test_text_from_the_database_is_escaped(tmp_path):
-    page = make_client(tmp_path).get("/").text
+    page = make_client(tmp_path).get("/?archive=true").text
 
     assert "GameSource/&lt;img src=x&gt;.cpp" in page
     assert "<img src=x>" not in page
 
 
-def test_without_figures_the_page_is_the_template(tmp_path, monkeypatch):
+def test_without_figures_the_roadmap_still_renders(tmp_path, monkeypatch):
     async def nothing(_app):
         return None
 
@@ -163,7 +163,8 @@ def test_without_figures_the_page_is_the_template(tmp_path, monkeypatch):
 
     page = make_client(tmp_path).get("/").text
 
-    assert page == template().replace(THEME_COLOR_META, "")
+    assert 'id="phase-6"' in page and 'id="phase-1" class="phase active" open' in page
+    assert 'id="byteValue">—' in page
 
 
 def test_a_failure_to_fill_the_page_sends_the_template(tmp_path, monkeypatch):
@@ -218,30 +219,28 @@ def test_the_github_overview_is_reused_and_a_slow_refresh_waited_for_briefly(tmp
 def test_byte_matching_is_written_in():
     page = fill_page(template(), {"bytematch": BYTEMATCH}, NOW)
 
-    assert '<strong id="bytematchPercent">27.6%</strong>' in page
+    assert '<strong id="bytematchPercent">27.65%</strong>' in page
     assert '<div class="metric-total" id="bytematchCount">2.9 MB / 10.6 MB of code matches ARTIST</div>' in page
     assert 'id="bytematchScope"' in page
     assert 'role="switch"' in page
     assert 'id="bytematchUnit"' in page
     assert re.search(r'<span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" title="summary built '
                      r'2026-11-22 14:30:44 UTC · cl 14.00.6502">x360 dd72274ead · 29m ago</span>', page)
-    assert '<span class="b5-meter__label">Our code at a glance</span> <span class="b5-meter__value">35.6%</span>' in page
+    assert '<span class="b5-meter__label">Source similarity · includes fuzzy matches</span> <span class="b5-meter__value">35.6%</span>' in page
     assert "9.7% exact" in page
     assert "25.9% fuzzy credit inside compiled, not matching" in page
     assert "all 3,710 native sources compile</span> · <span" in page
     assert "every record proven at x360 dd72274, 1h ago" in page
     assert "CgsSound::&lt;Prepare&gt;" in page
-    # the history's legend under a placeholder as tall as the chart app.js draws
-    assert '<svg viewBox="0 0 320 96" style="height: 96px" aria-hidden="true"></svg>' in page
-    assert "compiled bodies 18,650 → 19,566</span>" in page
+    assert "exact source functions · 2 recent runs" in page
     # areas, folded to 8 on a phone, and the state filters with their counts
     assert '<div id="bytematchAreas" class="bm-area-list" data-fold="8">' in page
     assert '<span class="bm-area-nums">686 / 2,383 · 9.8%</span>' in page
     assert '<i class="sw sw-amber" aria-hidden="true"></i>compiled, not matching<span class="">13,793</span>' in page
     # the licence card's meter, and a description with the byte match alone
-    assert 'aria-label="X360 byte match" aria-valuenow="27.65"' in page
-    assert 'X360 byte match</span> <span class="b5-meter__value" data-b5-progress-label>27.6%</span>' in page
-    assert "27.6% of the Xbox 360 code bytes matching the original." in page
+    assert 'aria-label="Code bytes matched" aria-valuenow="27.65"' in page
+    assert 'Code bytes matched</span> <span class="b5-meter__value" data-b5-progress-label>27.65%</span>' in page
+    assert "27.65% of catalogued code bytes matched." in page
 
 
 def test_the_byte_match_list_is_written_in():
@@ -281,11 +280,12 @@ X360_MAP = {"units": [
 def test_the_x360_tree_is_written_in():
     page = fill_page(template(), {"bytematch_map": X360_MAP}, NOW)
 
-    rows = page.split('id="x360TreeRows"')[1].split("</div></div></div>")[0]
+    node = template_ids(page)["x360TreeRows"]
+    rows = page[node.open_end:node.close_start]
     # the whole program open, the Tab stop on it; the unnamed bucket left out
     assert ('<div class="bm-tree-row" role="row" aria-level="1" aria-expanded="true" data-id="root" tabindex="0" '
-            'title="Whole program · 13 of 18 functions match (2 exact, 11 XDK library) · 7.3 KB of 10.8 KB of code '
-            'matches (1.2 KB exact, 6.2 KB XDK library) · 83.6% alike, counting fuzzy matches">') in rows
+            'title="Whole program · 13 of 18 functions match (2 exact, 11 SDK library) · 7.3 KB of 10.8 KB of code '
+            'matches (1.2 KB exact, 6.2 KB SDK library) · 83.6% alike, counting fuzzy matches">') in rows
     assert '<span class="bm-tree-pct">68.0%</span>' in rows
     assert "unidentified" not in rows
     # its top level by size, a tie by name, every row closed
@@ -464,13 +464,15 @@ def test_the_evolution_panel_is_written_in():
     history = [
         {"date": "2026-06-11", "ts": "2026-06-11T21:53:05+00:00", "tu_total": 5000, "funcs_total": 25000,
          "tu_done": 5, "funcs_done": 5, "tu_linked": None},
-        {"date": "2026-11-22", "ts": "2026-11-22T15:43:29+00:00", "tu_total": 5000, "funcs_total": 25000,
+        {"date": "2026-11-20", "ts": "2026-11-20T15:43:29+00:00", "tu_total": 5000, "funcs_total": 25000,
          "tu_done": 4250, "funcs_done": 22500, "tu_linked": 3750},
+        {"date": "2026-12-20", "ts": "2026-12-20T18:32:04+00:00", "tu_total": 5000,
+         "funcs_total": 25000, "tu_done": 4750, "funcs_done": 23800, "tu_linked": 4000},
     ]
 
     page = fill_page(template(), {"history": history}, NOW)
 
-    assert '<div class="metric-total" id="evolutionCount">165 days · 2026-06-11 → 2026-11-22</div>' in page
+    assert '<div class="metric-total" id="evolutionCount">163 days · 2026-06-11 → 2026-11-20</div>' in page
     assert ('<div class="evo-group"><span class="evo-group-name">Translation units</span><button type="button" '
             'data-key="tu_done" class="evo-chip on"><span class="sw" style="background: #6fcf57;"></span>done</button>'
             '<button type="button" data-key="tu_compiled" class="evo-chip">') in page
@@ -526,3 +528,97 @@ def test_numbers_are_formatted_as_the_browser_formats_them():
     assert rel_time("2026-11-22T14:59:30+00:00", NOW) == "just now"
     assert rel_time("2026-11-22T12:00:00Z", NOW) == "3h ago"
     assert rel_time("2026-09-01T00:00:00Z", NOW) == "2026-09-01"
+
+
+def test_reconstruction_is_the_headline_and_pc_is_archived():
+    data = {"bytematch": BYTEMATCH, "state": {"totals": {"tus": 1, "done_tus": 1}}}
+    page = fill_page(template(), data, NOW)
+    assert 'id="byteValue">27.65%' in page
+    assert 'id="functionValue">33.72%' in page
+    assert 'id="compileValue">100.00%' in page
+    assert 'id="licenseChipValue">27.65%' in page
+    assert 'id="licenseRank">D-class license' in page
+    assert 'id="step-artist">27.65% matched' in page
+    assert page.count("27.65% of catalogued code bytes matched.") == 3
+    assert 'id="phase-1" class="phase active" open' in page
+    assert page.count('<details id="phase-') == 6
+    assert "Frankenstein" in page and "Diligent Engine is a candidate" in page
+    ids = template_ids(page)
+    for part in ("tuRing", "fnRing", "exeRing", "downloadSlot", "gaps", "evolution", "progress"):
+        assert ids["legacy"].open_end < ids[part].start < ids["legacy"].close_start
+    assert ids["overview"].start < ids["bytematch"].start < ids["roadmap"].start
+    assert ids["roadmap"].start < ids["activity"].start < ids["archive"].start
+
+
+def test_matching_page_does_not_request_pc_ledger(tmp_path, monkeypatch):
+    client = make_client(tmp_path)
+
+    async def no_pc(*_):
+        pytest.fail("The matching page requested the old PC ledger")
+
+    monkeypatch.setattr(page_service, "dashboard_state_for_page", no_pc)
+    page = client.get("/").text
+    assert "Archived PC work server" in page
+    assert 'href="#work"' not in page.split('id="activity"')[1].split('id="archive"')[0]
+    assert 'id="historyTarget">Artist Breaker · Xbox 360' in page
+    assert 'href="/builds/v16-ps3#match-history"' in page
+    assert '<span>Version 1.6 · PlayStation 3</span><small>Planned' in page
+    assert 'id="historyTarget">Internal Breaker · Xbox 360' in client.get("/builds/internal").text
+    assert 'id="matchPanel" hidden' in client.get("/builds/internal").text
+
+
+@pytest.mark.parametrize(("key", "label"), [
+    ("artist", "Artist Breaker · Xbox 360"),
+    ("internal", "Internal Breaker · Xbox 360"),
+    ("external", "External Breaker · Xbox 360"),
+    ("v16-x360", "Version 1.6 · Xbox 360"),
+    ("v16-ps3", "Version 1.6 · PlayStation 3"),
+    ("tub-pc", "The Ultimate Box · PC"),
+    ("v19", "Version 1.9 · Xbox 360 or PlayStation 3"),
+    ("2006-11", "November 13, 2006 · Xbox 360"),
+    ("2007-02-22", "February 22, 2007 · Xbox 360"),
+    ("2007-08-31", "August 31, 2007 · PlayStation 3"),
+])
+def test_build_label_is_consistent_across_surfaces(key, label):
+    page = fill_page(template(), {"target": key}, NOW)
+    ids = template_ids(page)
+    for menu in ("buildOptions", "historyBuildOptions", "phases"):
+        node = ids[menu]
+        assert label in page[node.open_end:node.close_start]
+    for selected in ("matchingLabel", "historyTarget"):
+        node = ids[selected]
+        assert label == page[node.open_end:node.close_start]
+    assert f"<title>BurnoutDecomp — {label}</title>" in page
+    assert page.count(f'content="BurnoutDecomp — {label}"') == 2
+
+
+def test_build_icons_distinguish_progress_from_menu_selection():
+    from bp_work_server.project import BuildProgress
+
+    data = {"target": "internal", "bytematch": {"available": False},
+            "targets": {"artist": BuildProgress.from_summary(BYTEMATCH),
+                        "external": BuildProgress(percent=100, complete=True)}}
+    page = fill_page(template(), data, NOW)
+    ids = template_ids(page)
+    for section in ("buildOptions", "historyBuildOptions", "phases"):
+        node = ids[section]
+        content = page[node.open_end:node.close_start]
+        for key, label in (("internal", "Planned"), ("artist", "Active"), ("external", "Complete")):
+            assert f'data-build="{key}" role="img" aria-label="{label}"' in content
+            assert f'href="#build-{label.lower()}"' in content
+    assert page.count('data-match="artist">27.65%') == 2
+    assert 'href="/builds/internal" aria-current="page"' in page
+
+
+@pytest.mark.parametrize(("size", "matched", "expected"), [
+    (100000, 99999, "Active"),
+    (100000, 100000, "Complete"),
+    (0, 0, "Active"),
+])
+def test_build_completion_uses_exact_counts(size, matched, expected):
+    from bp_work_server.project import BuildProgress
+
+    summary = {"available": True, "percent": {"image_bytes": 100 if size else 0},
+               "totals": {"all": {"bytes": size, "matched_bytes": matched}}}
+    icon = BuildProgress.from_summary(summary).icon("internal")
+    assert f'aria-label="{expected}"' in icon

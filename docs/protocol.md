@@ -515,10 +515,18 @@ compiled body), `sdk` (an XDK library body) or `unnamed`. Published by the workf
 timestamp) was already imported. Each distinct summary appends one `bytematch_run` history row
 and one `bytematch` event (`delta_exact`).
 
+The following `/api/bytematch/` endpoints accept an optional `target` query parameter.
+The default is `artist`. Other targets use independent databases and return HTTP 404
+until they have measurements. Target names are the keys in `bp_work_server.project.BUILDS`.
+
+- `GET /api/bytematch/history` returns `points` in import order over the full history.
+  Source coverage uses `exact_bytes / bytes` or `exact / functions`. New runs also
+  record `matched_bytes` and `image_bytes` for the whole executable. Older runs without
+  those fields remain valid for the source series.
 - `GET /api/bytematch/summary` -- `available`, `meta` (x360 head, verified commit, `behind`,
   toolchain), `totals` (`game`, `sdk`, `unnamed`, `objects`), `status_counts` (functions and bytes
   per verdict), `percent` (`exact_functions`, `exact_bytes`, `fuzzy_bytes`, `image_bytes`),
-  `areas`, `recent` (newest first exact) and `history` (one point per imported summary).
+  `areas`, `recent` (newest first exact) and `history` (up to 365 recent runs).
 - `GET /api/bytematch/functions?q=&status=&area=&source=&tu=&stale=&sort=size|score|name|artist|status|source|first_exact&order=&limit=&offset=`
   -- one row per ARTIST function: `artist`, `name`, `size`, `status`, `score`, `source`,
   `stale`, `area`, `tu`, `first_exact`. `q` matches the name, the address (with or without `0x`)
@@ -545,6 +553,10 @@ imports the last ledger commit of every day into a throwaway store (91 days from
 about three minutes), and `bp-work-server history-import snaps.json` loads the file (known
 commits are skipped). `tu_linked` is `null` for days before the build script existed (2026-06-24).
 
+- `GET /api/history/pc` returns PC snapshots through November 20, 2026 UTC, inclusive.
+  The last substantive PC source change was `b5-decomp/dev` commit `d21192332d58`.
+  Later imports can change the ledger without changing the port. They remain in
+  the merged history. The byte-matching series has its own independent timeline.
 - `GET /api/history?days=` -- `points` (oldest first; snapshots and byte-match runs merged, each
   source's latest values carried forward so every series is continuous; `ts` in UTC, `date`,
   `sources`, `commit` = workflow HEAD, the ring totals, `bm_commit` and the `bm_*` byte-match

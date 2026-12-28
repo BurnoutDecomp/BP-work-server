@@ -7,6 +7,45 @@ the same time. It stores live work status, owners, leases, goals, dependencies,
 and an event log. It does **not** store reconstructed code, IDA exports, leaked
 references, dossiers, or other decompilation evidence.
 
+## Reconstruction dashboard
+
+Artist Breaker on Xbox 360 is the default target at `/`. The headline, license and link
+preview use matching code bytes across the catalogued executable. Only exact functions
+and verified library code contribute. The matching history chart shows the exact share
+of reconstructed game code. The six phases and ten target profiles live in
+`bp_work_server/project.py`. The build switcher next to
+[matching history](http://127.0.0.1:8766/#match-history) follows the selected build.
+Its chart supports both percentages and counts, with separate count axes for bytes
+and functions. Older runs without library totals only contribute to the source series.
+
+The deprecated PC dashboard and work-server records live under `/#archive` and load
+on demand. The matching page does not subscribe to work events. PC history ends on
+[November 20, 2026](https://github.com/BurnoutDecomp/b5-decomp/commit/d21192332d58f729827be5652b256c6f96c08d95),
+the last day the legacy port's code changed. The 30- and 90-day views count back
+from the final archived measurement. The merged history retains all later snapshots.
+
+For a local preview using public production data, run these commands from the repository
+root after setting up the virtual environment.
+
+```powershell
+git submodule update --init
+.\.venv\Scripts\python.exe preview.py
+```
+
+Open [the local preview](http://127.0.0.1:8766/). The preview serves local assets and
+server-rendered HTML with read-only public data from decomp.adriwin.fr, cached for
+55 seconds. It reads the public GitHub `x360` branch for activity. Selecting an archived
+download takes you to the real download service and uses its normal quota. The preview
+does not run imports or connect to a private database.
+
+The normal work server still uses local SQLite. The workflow import continues to publish
+Artist Breaker. To publish an additional target, put its schema-1 `bytematch.json` in
+a separate directory, then run e.g. `bp-work-server --db data/bp-work.sqlite3 import-target
+internal path/to/internal/progress`. This writes a separate `bp-work-match-internal.sqlite3`
+beside the main database. Visit `/builds/internal` to see the result. Unpublished targets
+show their roadmap objective without a percentage. The activity panel defaults to
+`x360` and accepts `BP_MATCH_GITHUB_REF`. The archival ledger uses `BP_GITHUB_REF`.
+
 ## Current State
 
 This repo contains an MVP server:
@@ -19,7 +58,7 @@ This repo contains an MVP server:
 - Dependency-ranked `next` compatible with the existing `work next` behavior.
 - Import from `BP-Decomp_Workflow/progress`.
 - Append-only event log.
-- Server-sent events stream for real-time dashboard refresh.
+- Server-sent events for clients of the legacy work API.
 - GitHub repo overview (info, recent commits, file tree) on the dashboard.
 - Explorer panel to search/filter/sort every TU and function, with a detail
   drawer showing the data handed to agents (deps, dependents, funcs, goals).

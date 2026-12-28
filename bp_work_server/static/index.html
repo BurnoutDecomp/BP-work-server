@@ -15,29 +15,29 @@
         scrollbar-color: #7a1418 rgba(0, 0, 0, 0.4);
       }
     </style>
-    <title>Burnout Paradise Decompilation Progress</title>
+    <title>BurnoutDecomp — Burnout Paradise Decompilation</title>
     <meta
       name="description"
-      content="Live progress dashboard for the Burnout Paradise decompilation project."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
     />
 
     <!-- Social preview (Open Graph — Discord, Facebook, etc.) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Burnout Paradise Decompilation" />
-    <meta property="og:title" content="Burnout Paradise Decompilation Progress" />
+    <meta property="og:title" content="BurnoutDecomp — Burnout Paradise Decompilation" />
     <meta
       property="og:description"
-      content="Live progress dashboard for the Burnout Paradise decompilation project."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
     />
     <meta property="og:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
     <meta property="og:image:alt" content="Paradise City seal" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Burnout Paradise Decompilation Progress" />
+    <meta name="twitter:title" content="BurnoutDecomp — Burnout Paradise Decompilation" />
     <meta
       name="twitter:description"
-      content="Live progress dashboard for the Burnout Paradise decompilation project."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
     />
     <meta name="twitter:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
 
@@ -51,39 +51,49 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=74" />
+    <link rel="stylesheet" href="/static/app.css?v=75" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
     <link rel="stylesheet" href="/static/phone.css?v=7" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/project.css?v=5" />
   </head>
   <body class="b5-page">
-    <a class="b5-skip-link" href="#progress">Skip to progress</a>
+    <a class="b5-skip-link" href="#bytematch">Skip to byte matching</a>
+    <svg class="build-symbols" width="0" height="0" aria-hidden="true" focusable="false">
+      <symbol id="build-planned" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="7.6"/>
+        <path d="M10 5.6V10l3 1.8"/>
+      </symbol>
+      <symbol id="build-active" viewBox="0 0 20 20">
+        <path d="M10 2.2a7.8 7.8 0 1 1-6.1 3" stroke-width="2.1"/>
+        <path fill="currentColor" stroke="none" d="M8 5.9 14 10l-6 4.1Z"/>
+      </symbol>
+      <symbol id="build-complete" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="8" fill="currentColor" stroke="none"/>
+        <path d="m6 10 2.8 2.8 5.5-6" stroke="#101310" stroke-width="2.2"/>
+      </symbol>
+    </svg>
     <div class="b5-scenery" aria-hidden="true"></div>
     <header class="b5-site-header b5-shell">
       <a class="b5-brand" href="/" aria-label="Decomp progress home">
         <img class="b5-brand__mark" src="/static/b5-ui/assets/seal-paradise-city.png" width="54" height="54" alt="" />
-        <span>BURNOUT PARADISE<span class="b5-brand__subtitle">DECOMP / LIVE PROGRESS</span></span>
+        <span>BURNOUTDECOMP<span class="b5-brand__subtitle">BURNOUT PARADISE</span></span>
       </a>
-      <!-- The decomp license rides in the header once the summary's rings have scrolled
-           away (app.js), so it never sits beside the figures it repeats. It opens the
-           whole license. -->
+      <!-- The license chip appears after the headline progress has scrolled away. -->
       <button class="b5-license-chip wp-license-chip" id="licenseChip" type="button" popovertarget="licenseCard" aria-expanded="false" data-b5-reveal>
         <span class="b5-license-chip__class" id="licenseChipClass">L</span>
         <span class="b5-license-chip__rank" id="licenseChipRank">Learner's permit</span>
-        <span class="b5-license-chip__value" id="licenseChipValue">—</span><span class="b5-sr-only"> of translation units complete</span>
+        <span class="b5-license-chip__value" id="licenseChipValue">—</span><span class="b5-sr-only"> of catalogued code bytes matched</span>
       </button>
       <nav class="b5-site-nav" aria-label="Main navigation">
-        <a href="#progress" aria-current="location"><span>01</span> Progress</a>
-        <!-- a phone shows the short names: Matching, Gaps (phone.css) -->
+        <a href="#overview" aria-current="location"><span>01</span> Overview</a>
         <a href="#bytematch" aria-label="Byte matching"><span>02</span> <span class="wp-nav-long">Byte </span>matching</a>
-        <a href="#gaps" aria-label="Console gaps"><span>03</span> <span class="wp-nav-long">Console </span>gaps</a>
-        <a href="#work"><span>04</span> Work</a>
-        <a class="b5-site-nav__external" href="https://online.decomp.adriwin.fr/" target="_blank" rel="noopener noreferrer">Online lobbies ↗</a>
+        <a href="#roadmap"><span>03</span> Roadmap</a>
+        <a href="#activity"><span>04</span> Activity</a>
+        <a href="#archive"><span>05</span> Archive</a>
       </nav>
     </header>
 
-    <!-- The whole license: a rank on the share of translation units complete (the first
-         ring), after the game's licence classes; the rings' figures as car-stat meters,
-         with the X360 byte match; the commit the ledger was reconciled at. -->
+    <!-- The license always follows the target's matched code bytes. -->
     <article class="b5-license wp-license-card" id="licenseCard" popover aria-labelledby="licenseRank">
       <div class="b5-license__head">
         <div>
@@ -92,242 +102,99 @@
         </div>
         <span class="b5-license__class" id="licenseClass" aria-hidden="true">L</span>
       </div>
-      <p class="b5-license__next" id="licenseNext">Reading the work ledger…</p>
+      <p class="b5-license__next" id="licenseNext">Awaiting a published measurement.</p>
       <div class="b5-license__stats">
-          <div class="b5-meter" id="meterUnits" data-tone="success" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Units complete"><span class="b5-meter__label">Units complete</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-          <div class="b5-meter" id="meterFuncs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Functions covered"><span class="b5-meter__label">Functions covered</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-          <div class="b5-meter" id="meterBuild" data-tone="info" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="In the build"><span class="b5-meter__label">In the build</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-          <div class="b5-meter" id="meterMatch" data-tone="success" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="X360 byte match"><span class="b5-meter__label">X360 byte match</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
+          <div class="b5-meter" id="meterMatch" data-tone="success" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Code bytes matched"><span class="b5-meter__label">Code bytes matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
+          <div class="b5-meter" id="meterFuncs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Functions matched"><span class="b5-meter__label">Functions matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
+          <div class="b5-meter" id="meterBuild" data-tone="info" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Sources compiled"><span class="b5-meter__label">Sources compiled</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
       </div>
-      <div class="b5-license__stamp"><span>Valid in Paradise City</span> <span id="licenseNumber" title="The b5-decomp commit the ledger was reconciled at">No. —</span></div>
+      <div class="b5-license__stamp"><span>Valid in Paradise City</span> <span id="licenseNumber" title="The b5-decomp commit measured for this build">No. —</span></div>
     </article>
 
     <main class="wp-main" data-b5-density="compact">
-      <div class="b5-shell">
-      <section class="b5-hero wp-hero" aria-labelledby="page-title">
-        <div class="b5-hero__copy">
-          <div class="b5-eyebrow"><span class="b5-dot"></span> PC DECOMPILATION / LIVE PROGRESS</div>
-          <h1 class="b5-hero__title" id="page-title">
-            <span class="b5-hero__line">Paradise City</span>
-            <span class="b5-title-mark b5-hero__mark">Rebuilt.</span>
-          </h1>
-          <p>Burnout Paradise, rebuilt from the console's own code.<br /> Every unit, function and byte, tracked live.</p>
-          <a class="b5-button b5-button--paint" href="#progress"><span class="b5-button__arrow" aria-hidden="true">↘</span> Explore the map</a>
-        </div>
-        <div class="b5-destination">
-          <div class="b5-destination__art" aria-hidden="true">
-            <img class="b5-destination__logo" src="/static/b5-ui/assets/paradise-city.webp" width="1000" height="540" alt="" fetchpriority="high" />
-            <span class="b5-destination__label">One unit at a time.</span>
-          </div>
-          <div class="b5-connection wp-build">
-            <div class="b5-connection__top">
-              <span class="b5-connection__kicker">THE LATEST PC BUILD</span>
-              <span id="connection" class="b5-status" data-tone="warning"><span id="connectionText">Connecting</span></span>
+      <div class="b5-shell" id="overview">
+        <section class="b5-hero wp-hero" aria-labelledby="page-title">
+          <div class="b5-hero__copy">
+            <div class="b5-eyebrow"><span class="b5-dot"></span> <span id="phaseLabel">Phase 01 / Original Engine Reconstruction</span></div>
+            <h1 class="b5-hero__title" id="page-title">
+              <span class="b5-hero__line">Paradise City</span>
+              <span class="b5-title-mark b5-hero__mark">Rebuilt.</span>
+            </h1>
+            <p id="projectIntro">Reconstructing Burnout Paradise, byte by byte.<br /> From the original development builds to Frankenstein Beta.</p>
+            <div class="hero-links">
+              <a class="b5-button b5-button--paint" id="exploreAction" href="#bytematch"><span class="b5-button__arrow" aria-hidden="true">↘</span> Explore matches</a>
+              <a class="road-link" href="#roadmap">View roadmap <span aria-hidden="true">↓</span></a>
             </div>
-            <!-- Download build: app.js draws the download control here from the latest build, in the
-                 design named by DOWNLOAD_DESIGN (any of the b5-ui download designs; the gallery shows
-                 them all). Its chooser offers the full game or the exe-only update. The server sends
-                 the page with the sign already drawn (services/page.py), so the hero never grows. -->
-            <div id="downloadSlot" class="wp-download" hidden></div>
-            <span id="subtitle" class="b5-hint">Connecting to work server…</span>
           </div>
-        </div>
-      </section>
+          <div class="b5-destination">
+            <div class="b5-destination__art" aria-hidden="true">
+              <img class="b5-destination__logo" src="/static/b5-ui/assets/paradise-city.webp" width="1000" height="540" alt="" fetchpriority="high" />
+              <span class="b5-destination__label">Byte by byte.</span>
+            </div>
+            <div class="target-panel">
+              <div>
+                <div class="b5-eyebrow" id="targetKicker">Current target</div>
+                <strong id="targetName">Artist Breaker</strong> <span id="targetPlatform">Xbox 360</span>
+                <div id="targetVerification" class="verification">Awaiting measurement</div>
+              </div>
+              <details id="targetChooser" class="target-chooser">
+                <summary>Builds</summary>
+                <nav aria-label="Reconstruction builds" id="buildOptions"></nav>
+              </details>
+            </div>
+          </div>
+        </section>
 
-      <!-- Headline metrics: three donuts, each split into the states that make up its total.
-           The server sends them, like everything on this page but the two maps and the
-           charts' lines, with the current figures already in (services/page.py), for
-           whoever reads the page without running app.js; app.js redraws them in place. -->
-      <section class="b5-stat-strip wp-metrics" aria-label="Progress summary">
-        <article class="b5-stat wp-metric" title="Completion includes done translation units and external implementations, shown separately in the legend.">
-          <div class="b5-ring wp-ring" id="tuRing">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="b5-ring__track" cx="60" cy="60" r="52" />
-              <g class="ring-segments"></g>
-            </svg>
-            <span class="b5-ring__label"><strong id="tuPercent">0%</strong> <small>complete</small></span>
-          </div>
-          <div class="wp-metric__body">
-            <span class="b5-stat__label">Translation units</span>
-            <div class="metric-total" id="tuCount">—</div>
-            <div class="legend" id="tuLegend"></div>
-            <small class="metric-note">active goal · <span id="activeGoal">Whole program</span></small>
-            <small class="metric-note" id="tuEvidenceNote">Recorded status from the work ledger.</small>
-            <small class="metric-note" id="sourceSyncNote" hidden></small>
-          </div>
-        </article>
-        <article class="b5-stat wp-metric" title="Coverage includes recorded functions and external implementations. The total includes every function in the shipped X360 binary, including unidentified functions.">
-          <div class="b5-ring wp-ring" id="fnRing">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="b5-ring__track" cx="60" cy="60" r="52" />
-              <g class="ring-segments"></g>
-            </svg>
-            <span class="b5-ring__label"><strong id="fnPercent">0%</strong> <small>covered</small></span>
-          </div>
-          <div class="wp-metric__body">
-            <span class="b5-stat__label">Functions</span>
-            <div class="metric-total" id="fnCount">—</div>
-            <div class="legend" id="fnLegend"></div>
-            <small class="metric-note" id="fnStatusNote">Coverage recorded in the work ledger.</small>
-            <small class="metric-note" id="fnEvidenceNote"></small>
-          </div>
-        </article>
-        <article class="b5-stat wp-metric" title="Translation units available through compiled source or a verified external provider in the PC build inputs.">
-          <div class="b5-ring wp-ring" id="exeRing">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="b5-ring__track" cx="60" cy="60" r="52" />
-              <g class="ring-segments"></g>
-            </svg>
-            <span class="b5-ring__label"><strong id="exePercent">0%</strong> <small>available</small></span>
-          </div>
-          <div class="wp-metric__body">
-            <span class="b5-stat__label">Available in build</span>
-            <div class="metric-total" id="exeCount">—</div>
-            <div class="legend" id="exeLegend"></div>
-          </div>
-        </article>
-      </section>
-
-      <!-- Crash FM's news crawl, after the game's ticker: the newest work-server events in
-           amber LED type, under the summary. The events table in Who's working holds the
-           same events; the crawl stops on hover or with its toggle. -->
-      <section class="b5-ticker wp-ticker" id="ticker" aria-label="Crash FM: latest events">
-        <div class="b5-ticker__window"><ul class="b5-ticker__track" id="tickerTrack"><li class="b5-ticker__item">Tuning in to the work server…</li></ul></div>
-        <button class="b5-ticker__toggle" id="tickerToggle" type="button" aria-pressed="false"><span class="b5-sr-only">Pause</span></button>
-      </section>
+        <section id="headlines" class="headlines" aria-label="Reconstruction progress">
+          <a class="score primary" href="#bytematch">
+            <span>Code bytes matched</span><strong id="byteValue">—</strong>
+            <i id="byteBar"></i><small id="byteTotal">Awaiting measurement</small>
+          </a>
+          <a class="score" href="#bytematchExplorer">
+            <span>Functions matched</span><strong id="functionValue">—</strong>
+            <i id="functionBar"></i><small id="functionTotal"></small>
+          </a>
+          <a class="score" href="#verification">
+            <span>Compilation coverage</span><strong id="compileValue">—</strong>
+            <i id="compileBar"></i><small id="compileTotal"></small>
+          </a>
+        </section>
+        <section class="b5-ticker wp-ticker" id="ticker" aria-label="Crash FM: recent byte matches">
+          <div class="b5-ticker__window"><ul class="b5-ticker__track" id="tickerTrack"><li class="b5-ticker__item">Checking recent matches…</li></ul></div>
+          <button class="b5-ticker__toggle" id="tickerToggle" type="button" aria-pressed="false"><span class="b5-sr-only">Pause</span></button>
+        </section>
       </div>
 
       <div class="b5-shell wp-sections">
-      <!-- Explorer: search/browse every TU and function -->
-      <section class="wp-section" id="progress" aria-labelledby="progress-title">
-        <div class="b5-section-header" data-b5-index="01">
-          <div>
-            <div class="b5-eyebrow">THE WORK LEDGER / EVERY UNIT, EVERY FUNCTION</div>
-            <h2 class="b5-heading" id="progress-title">Progress map<span class="b5-accent">.</span></h2>
-          </div>
-          <div class="explorer-view-tools">
-            <span id="explorerCount" class="b5-ribbon b5-ribbon--gold">Loading…</span>
-            <div class="b5-filter-group b5-filter-group--paint" id="explorerViews" role="group" aria-label="Explorer view">
-              <button class="b5-filter" type="button" data-view="map" data-b5-value="map" aria-pressed="true">Map</button>
-              <button class="b5-filter" type="button" data-view="list" data-b5-value="list" aria-pressed="false">List</button>
-            </div>
-          </div>
-        </div>
-        <div class="b5-panel b5-panel--board explorer" id="progressExplorer" aria-label="Progress explorer">
-          <div class="b5-panel__header">
-            <div class="b5-filter-group b5-filter-group--paint" id="explorerTabs" role="group" aria-label="Explorer mode">
-              <button class="b5-filter" type="button" data-tab="tus" data-b5-value="tus" aria-pressed="true">Translation units</button>
-              <button class="b5-filter" type="button" data-tab="funcs" data-b5-value="funcs" aria-pressed="false">Functions</button>
-              <button class="b5-filter" type="button" data-tab="linked" data-b5-value="linked" aria-pressed="false">Available in build</button>
-            </div>
-            <label class="b5-search wp-search">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-              <input type="search" id="explorerSearch" placeholder="Search by name, source, or path…" aria-label="Search the explorer" autocomplete="off" />
-            </label>
-          </div>
-
-          <div class="b5-panel__body">
-          <div class="explorer-controls">
-            <select id="filterStatus" class="b5-select" data-b5-select aria-label="Translation unit status"><option value="">All statuses</option></select>
-            <select id="filterSource" class="b5-select tus-only" data-b5-select aria-label="Source"><option value="">All sources</option></select>
-            <select id="filterGoal" class="b5-select tus-only" data-b5-select aria-label="Goal"><option value="">All goals</option></select>
-            <select id="sortBy" class="b5-select tus-only" data-b5-select aria-label="Sort">
-              <option value="queue">Sort: Queue rank</option>
-              <option value="id" selected>Sort: Name</option>
-              <option value="funcs">Sort: Functions</option>
-              <option value="updated">Sort: Updated</option>
-              <option value="status">Sort: Status</option>
-            </select>
-            <button id="sortOrder" class="b5-button b5-button--ink order-btn" type="button" title="Toggle order" aria-label="Toggle sort order">↑</button>
-          </div>
-
-          <div id="progressMap" class="progress-map">
-            <div class="map-toolbar">
-              <nav id="mapBreadcrumbs" class="map-breadcrumbs" aria-label="Map location"></nav>
-              <div class="map-navigation">
-                <button id="mapUp" type="button" class="b5-button b5-button--ink" disabled>Up</button>
-                <button id="mapReset" type="button" class="b5-button b5-button--ink" disabled>Reset zoom</button>
-              </div>
-            </div>
-            <p id="mapExplanation" class="map-explanation"></p>
-            <div id="mapLegend" class="map-legend" aria-label="Map legend"></div>
-            <div id="mapStatus" class="map-status" role="status">
-              <span id="mapStatusText">Loading progress map…</span>
-              <button id="mapRetry" type="button" class="b5-button b5-button--ink" hidden>Retry</button>
-            </div>
-            <div id="progressMapViewport" class="map-viewport b5-hud">
-              <canvas id="progressMapCanvas" tabindex="0" role="group"
-                aria-label="Interactive progress map" aria-describedby="mapKeyboardHelp">
-                Use List view to browse progress in a table.
-              </canvas>
-              <div id="mapHighlight" class="map-highlight" hidden></div>
-              <div id="progressMapTooltip" class="map-tooltip" hidden></div>
-              <div id="mapEmpty" class="map-empty" hidden>No results match these filters.</div>
-            </div>
-            <div class="map-selection">
-              <div class="map-selection-content">
-                <span id="mapSelectionType" class="map-selection-type">Progress map</span>
-                <strong id="mapSelectionName">Whole program</strong>
-                <span id="mapSelectionMeta">Select a tile to inspect it; select a group to zoom.</span>
-              </div>
-              <div class="map-selection-actions">
-                <button id="mapActivate" type="button" class="b5-button b5-button--ink" hidden>Open details</button>
-                <button id="mapUnitDetails" type="button" class="b5-button b5-button--ink" hidden>Unit details</button>
-              </div>
-            </div>
-            <div class="map-footnotes">
-              <span id="mapScopeNote"></span>
-              <span id="mapZeroNote" hidden></span>
-              <span id="mapKeyboardHelp">Groups zoom in. Tiles open details. Keyboard: arrows to select, Enter to open, Escape to go up.</span>
-            </div>
-            <span id="mapAnnouncement" class="b5-sr-only" aria-live="polite"></span>
-          </div>
-
-          <div id="explorerList" class="explorer-list hidden">
-            <div class="table-wrap">
-              <table class="explorer-table">
-                <thead id="explorerHead"></thead>
-                <tbody id="explorerBody"></tbody>
-              </table>
-            </div>
-            <!-- No data-b5-pager: app.js creates this pager on the first response, so it never reads "No results" while loading. -->
-            <nav id="explorerPager" class="b5-pagination explorer-foot" data-b5-page-size="50" data-b5-unit="results" aria-label="Explorer pages"><span class="b5-pagination__range">—</span></nav>
-          </div>
-          </div>
-        </div>
-      </section>
-
       <!-- Byte matching: the native Xbox 360 tree compiled with the XDK, function by function
            against the console's own bytes. Fed by the workflow repo's bytematch.yml. -->
       <section class="wp-section" id="bytematch" aria-labelledby="bytematch-title">
         <div class="b5-section-header" data-b5-index="02">
           <div>
-            <div class="b5-eyebrow">XBOX 360 / THE XDK AGAINST ARTIST</div>
+            <div class="b5-eyebrow" id="matchingLabel">Artist Breaker · Xbox 360</div>
             <h2 class="b5-heading" id="bytematch-title">Byte matching<span class="b5-accent">.</span></h2>
           </div>
           <!-- the x360 commit and age of the summary the panel shows -->
           <span id="bytematchStamp" class="b5-ribbon b5-ribbon--gold" hidden></span>
         </div>
         <div class="wp-body bytematch-panel" id="bytematchCard" aria-label="Byte matching">
-          <!-- The recap, toggles, ring and status on the left; how it moved and what matched
-               last on the right, from the top. -->
+          <!-- The matching summary and most recent matches. -->
           <div class="bm-overview">
             <div class="bm-main">
-              <div class="bm-facts bm-recap" id="bytematchFacts" role="group" aria-label="Byte-match recap"></div>
               <div class="bm-intro">
                 <div class="bm-unit-controls">
                   <div class="b5-filter-group b5-filter-group--paint" id="bytematchUnit" role="group" aria-label="Count by">
                     <button class="b5-filter" type="button" data-b5-value="bytes" aria-pressed="true">Code bytes</button>
                     <button class="b5-filter" type="button" data-b5-value="functions" aria-pressed="false">Functions</button>
                   </div>
-                  <button class="bm-switch" id="bytematchScope" type="button" role="switch" aria-checked="false" aria-label="Toggle between Whole XEX and Our code">
-                    <span class="bm-switch__label" data-state="off">Whole XEX</span>
+                  <button class="bm-switch" id="bytematchScope" type="button" role="switch" aria-checked="false" aria-label="Toggle between Whole executable and Our code">
+                    <span class="bm-switch__label" data-state="off">Whole executable</span>
                     <span class="bm-switch__track" aria-hidden="true"><span class="bm-switch__thumb"></span></span>
                     <span class="bm-switch__label" data-state="on">Our code</span>
                   </button>
                 </div>
                 <div class="metric-total" id="bytematchCount">&middot;</div>
-                <p class="vp-intro">The native Xbox 360 tree (b5-decomp <code>x360</code>) compiled with the console's own XDK compiler and compared with the shipped game, function by function. Exact means the same bytes outside the fields the linker fills in, with the same callees and constants. Contributors measure where the XDK is installed; every push to the branch or to the records refreshes this panel.</p>
+                <p class="vp-intro" id="matchIntro">We compile the Xbox 360 source with the original XDK and compare each function with Artist Breaker. Only exact code and identical library functions count toward the whole executable.</p>
               </div>
               <div class="bm-ring-row">
                 <div class="b5-ring wp-ring big" id="bytematchRing">
@@ -335,38 +202,81 @@
                     <circle class="b5-ring__track" cx="60" cy="60" r="52" />
                     <g class="ring-segments"></g>
                   </svg>
-                  <span class="b5-ring__label"><strong id="bytematchPercent">0%</strong> <small id="bytematchUnitLabel">code bytes match</small></span>
+                  <span class="b5-ring__label"><strong id="bytematchPercent">—</strong> <small id="bytematchUnitLabel">code bytes match</small></span>
                 </div>
                 <div class="vp-legend">
                   <div class="legend" id="bytematchLegend"></div>
-                  <small class="vp-hint" id="bytematchHint">The ring is every byte of ARTIST's catalogued code, by state. Code matches when it is exact (compiled from our source, byte for byte) or comes from an XDK library (linked, byte-identical). Click a state to list its functions.</small>
+                  <small class="vp-hint" id="bytematchHint">The whole executable includes every catalogued function. Select a state to inspect its functions.</small>
                 </div>
               </div>
-              <p class="bm-status" id="bytematchStatus"></p>
+              <div class="bm-facts bm-recap" id="bytematchFacts" role="group" aria-label="Source similarity"></div>
             </div>
             <div class="vp-side bm-side">
-              <div class="b5-card b5-card--compact vp-block">
-                <h3 class="b5-card__title">Functions over published summaries</h3>
-                <div id="bytematchHistory" class="vp-history"></div>
-              </div>
               <div class="b5-card b5-card--compact vp-block">
                 <h3 class="b5-card__title">Recently matched</h3>
                 <ol id="bytematchRecent" class="evidence-top bm-recent"></ol>
               </div>
             </div>
           </div>
-          <!-- The PC progress map's renderer (progress-map.js), on the X360 byte-match states.
+        </div>
+
+        <section id="match-history" aria-labelledby="matchHistoryTitle">
+          <div class="history-head">
+            <div>
+              <div class="b5-eyebrow">Reconstruction / Progress over time</div>
+              <h3 id="matchHistoryTitle" class="b5-heading">Matching history<span class="b5-accent">.</span></h3>
+            </div>
+            <details class="target-chooser" id="historyChooser">
+              <summary><span class="b5-sr-only">Switch build, current selection </span><span id="historyIcon"></span><span id="historyTarget">Artist Breaker · Xbox 360</span></summary>
+              <nav aria-label="Select build for matching history" id="historyBuildOptions"></nav>
+            </details>
+          </div>
+          <p id="noMeasurement" class="vp-intro" hidden>No measurements have been published for this build yet. <a href="/">View Artist Breaker · Xbox 360 →</a></p>
+          <div id="matchPanel">
+            <div class="history-span" id="matchHistoryCount"></div>
+            <p class="history-intro">Compare exact source bytes and functions across runs. Compiled functions include bodies that still differ. Source totals exclude libraries and unnamed functions.</p>
+            <section class="b5-panel b5-panel--board evo-board" aria-label="Byte matching chart">
+              <div class="b5-panel__header">
+                <span class="b5-board__label"><span class="b5-dot"></span>Chart</span>
+                <div class="b5-board__tools evo-controls">
+                  <div class="b5-filter-group b5-filter-group--paint" id="matchHistoryRange" role="group" aria-label="Matching history range">
+                    <button class="b5-filter" type="button" data-b5-value="7" aria-pressed="false">7 days</button>
+                    <button class="b5-filter" type="button" data-b5-value="30" aria-pressed="false">30 days</button>
+                    <button class="b5-filter" type="button" data-b5-value="90" aria-pressed="false">90 days</button>
+                    <button class="b5-filter" type="button" data-b5-value="0" aria-pressed="true">All</button>
+                  </div>
+                  <div class="b5-filter-group b5-filter-group--paint" id="matchHistoryMode" role="group" aria-label="Matching history scale">
+                    <button class="b5-filter" type="button" data-b5-value="count" aria-pressed="false">Counts</button>
+                    <button class="b5-filter" type="button" data-b5-value="share" aria-pressed="true">Shares</button>
+                  </div>
+                </div>
+              </div>
+              <div class="b5-panel__body">
+                <div class="evo-picker" id="matchHistoryPicker"></div>
+                <div class="evo-chart" id="matchHistoryChart"></div>
+                <div class="evo-legend" id="matchHistoryLegend"></div>
+                <div class="history-inspector">
+                  <input type="range" min="0" max="0" id="matchInspector" aria-label="Inspect published run" hidden />
+                  <output for="matchInspector" id="bytematchHistory"></output>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <div class="wp-body bytematch-panel" id="matchDetails">
+          <!-- The PC progress map's renderer (progress-map.js), on the byte-match states.
                Element ids carry the x360 prefix the MapController maps them through. Tree
                shows the same folders as rows with their share that byte-matches (x360-tree.js). -->
-          <section class="b5-panel b5-panel--board bm-map" aria-label="X360 map">
+          <section class="b5-panel b5-panel--board bm-map" aria-label="Progress map">
             <div class="b5-panel__header">
-              <span class="b5-board__label"><span class="b5-dot"></span>X360 map</span>
+              <span class="b5-board__label"><span class="b5-dot"></span>Progress map</span>
               <div class="b5-board__tools">
-                <div class="b5-filter-group b5-filter-group--paint" id="x360MapViews" role="group" aria-label="X360 map view">
+                <div class="b5-filter-group b5-filter-group--paint" id="x360MapViews" role="group" aria-label="Progress map view">
                   <button class="b5-filter" type="button" data-b5-value="map" aria-pressed="true">Map</button>
                   <button class="b5-filter" type="button" data-b5-value="tree" aria-pressed="false">Tree</button>
                 </div>
-                <div class="b5-filter-group b5-filter-group--paint" id="x360MapTabs" role="group" aria-label="X360 map mode">
+                <div class="b5-filter-group b5-filter-group--paint" id="x360MapTabs" role="group" aria-label="Progress map mode">
                   <button class="b5-filter" type="button" data-x360mode="x360tus" data-b5-value="x360tus" aria-pressed="true">Translation units</button>
                   <button class="b5-filter" type="button" data-x360mode="x360funcs" data-b5-value="x360funcs" aria-pressed="false">Functions</button>
                 </div>
@@ -376,20 +286,20 @@
             <div class="b5-panel__body">
             <div id="x360ProgressMap" class="progress-map">
               <div class="map-toolbar">
-                <nav id="x360MapBreadcrumbs" class="map-breadcrumbs" aria-label="X360 map location"></nav>
+                <nav id="x360MapBreadcrumbs" class="map-breadcrumbs" aria-label="Progress map location"></nav>
                 <div class="map-navigation">
                   <button id="x360MapUp" type="button" class="b5-button b5-button--ink" disabled>Up</button>
                   <button id="x360MapReset" type="button" class="b5-button b5-button--ink" disabled>Reset zoom</button>
                 </div>
               </div>
               <p id="x360MapExplanation" class="map-explanation"></p>
-              <div id="x360MapLegend" class="map-legend" aria-label="X360 map legend"></div>
+              <div id="x360MapLegend" class="map-legend" aria-label="Progress map legend"></div>
               <div id="x360MapStatus" class="map-status" role="status">
-                <span id="x360MapStatusText">Loading the X360 map&hellip;</span>
+                <span id="x360MapStatusText">Loading the Progress map&hellip;</span>
               </div>
               <div id="x360ProgressMapViewport" class="map-viewport b5-hud">
                 <canvas id="x360ProgressMapCanvas" tabindex="0" role="group"
-                  aria-label="Interactive X360 byte-match map" aria-describedby="x360MapKeyboardHelp">
+                  aria-label="Interactive byte-match map" aria-describedby="x360MapKeyboardHelp">
                   The function list below browses the same states.
                 </canvas>
                 <div id="x360MapHighlight" class="map-highlight" hidden></div>
@@ -398,7 +308,7 @@
               </div>
               <div class="map-selection">
                 <div class="map-selection-content">
-                  <span id="x360MapSelectionType" class="map-selection-type">X360 map</span>
+                  <span id="x360MapSelectionType" class="map-selection-type">Progress map</span>
                   <strong id="x360MapSelectionName">Whole program</strong>
                   <span id="x360MapSelectionMeta">Select a tile to inspect it; select a group to zoom.</span>
                 </div>
@@ -417,15 +327,15 @@
             <!-- The tree: a disk-usage tree of the map's folders. The server writes the whole
                  program and its top level in (services/page.py x360_tree_rows). -->
             <div id="x360Tree" class="bm-tree" hidden>
-              <p class="map-explanation">One row = one folder or translation unit of the ledger, grouped as on the map. The bar is its code by size: exact from our source, linked from an XDK library, and how alike the rest is (fuzzy match). The percentage is the share that byte-matches.</p>
-              <div class="map-legend" aria-label="X360 tree legend">
+              <p class="map-explanation">One row = one folder or translation unit of the ledger, grouped as on the map. The bar is its code by size: exact from our source, linked from an SDK library, and how alike the rest is (fuzzy match). The percentage is the share that byte-matches.</p>
+              <div class="map-legend" aria-label="Code tree legend">
                 <span class="map-legend-item"><i class="bm-tree-sw" data-state="exact"></i><span>Exact</span></span>
-                <span class="map-legend-item"><i class="bm-tree-sw" data-state="sdk"></i><span>XDK library</span></span>
+                <span class="map-legend-item"><i class="bm-tree-sw" data-state="sdk"></i><span>SDK library</span></span>
                 <span class="map-legend-item"><i class="bm-tree-sw" data-state="alike"></i><span>Alike, not matching</span></span>
               </div>
               <div id="x360TreeStatus" class="map-status" role="status" hidden></div>
               <div class="bm-tree-scroll">
-                <div class="bm-tree-grid" role="treegrid" aria-label="X360 tree" aria-describedby="x360TreeKeyboardHelp">
+                <div class="bm-tree-grid" role="treegrid" aria-label="Code tree" aria-describedby="x360TreeKeyboardHelp">
                   <div id="x360TreeHead" class="bm-tree-row bm-tree-head" role="row">
                     <span class="bm-tree-cell bm-tree-name" role="columnheader" aria-sort="none"><button type="button" data-sort="name">Folder</button></span>
                     <span class="bm-tree-cell bm-tree-match" role="columnheader" aria-sort="none"><button type="button" data-sort="match">Byte match</button></span>
@@ -456,7 +366,7 @@
               <span class="b5-board__label"><span class="b5-dot"></span>Functions</span>
               <label class="b5-search wp-search">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-                <input type="search" id="bytematchSearch" placeholder="Filter by function, ARTIST address or source&hellip;" aria-label="Filter byte-match functions" autocomplete="off" />
+                <input type="search" id="bytematchSearch" placeholder="Filter by function, address or source&hellip;" aria-label="Filter byte-match functions" autocomplete="off" />
               </label>
             </div>
             <div class="b5-panel__body evidence-body">
@@ -472,239 +382,41 @@
               </div>
             </div>
           </section>
+          <div class="verification-notes" id="verification">
+            <h3 class="wp-subhead">Technical verification</h3>
+            <p id="verificationMethod">A function is exact when its bytes match outside linker-filled fields and its callees and constants agree. The whole executable includes verified library code and unnamed functions. Our code excludes both. Partial instruction similarity never increases the matched total.</p>
+            <p class="bm-status" id="bytematchStatus"></p>
+          </div>
         </div>
       </section>
 
-      <!-- Console gaps: what the console's code does that our PC code does not, file by file.
-           A to-do list from the static audits CI runs on every decomp commit, with no score:
-           each gap is a lead to check, not a measure of progress. -->
-      <section class="wp-section" id="gaps" aria-labelledby="gaps-title">
+      <section class="wp-section" id="roadmap" aria-labelledby="roadmap-title">
         <div class="b5-section-header" data-b5-index="03">
           <div>
-            <div class="b5-eyebrow">CONSOLE AUDITS / LEADS, NOT VERDICTS</div>
-            <h2 class="b5-heading" id="gaps-title">Console gaps<span class="b5-accent">.</span></h2>
+            <div class="b5-eyebrow">BurnoutDecomp / Six phases</div>
+            <h2 class="b5-heading" id="roadmap-title">Roadmap<span class="b5-accent">.</span></h2>
           </div>
-          <span class="b5-ribbon b5-ribbon--gold" id="evidenceMeta">&middot;</span>
+          <button class="road-link" type="button" id="expandPhases" hidden>Expand all</button>
         </div>
-        <div class="wp-body gaps-panel" id="gapsCard" aria-label="Console gaps">
-          <p class="vp-intro">What the console's code does that our PC code does not yet: switch cases with no arm, events never posted, calls never made, functions with no body, and bodies that are still stand-ins. CI compares every reconstructed body with the console's pseudocode on each decomp commit. Each gap is a lead to check, not a verdict.</p>
-          <section class="b5-panel b5-panel--board" id="evidence" aria-label="Console gaps by file">
-            <div class="b5-panel__header">
-              <div class="b5-filter-group b5-filter-group--paint" id="evidenceTabs" role="group" aria-label="Gap list">
-                <button class="b5-filter" type="button" data-tab="audit" data-b5-value="audit" aria-pressed="true" title="Each reconstructed body compared with the console's own function">Gaps by file</button>
-                <button class="b5-filter" type="button" data-tab="stubs" data-b5-value="stubs" aria-pressed="false" title="Bodies that are still stand-ins">Stubs</button>
-              </div>
-              <label class="b5-search wp-search">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-                <input type="search" id="evidenceSearch" placeholder="Filter by file path&hellip;" aria-label="Filter by file path" autocomplete="off" />
-              </label>
-            </div>
-            <div class="b5-panel__body evidence-body">
-              <p id="evidenceIntro" class="evidence-intro"></p>
-              <div id="evidenceChips" class="b5-filter-group b5-filter-group--paint b5-filter-group--compact" role="group" aria-label="Filter"></div>
-              <div class="evidence-grid">
-                <div class="evidence-main">
-                  <div id="evidenceList" class="evidence-list"></div>
-                  <nav id="evidencePager" class="b5-pagination evidence-foot" data-b5-page-size="25" data-b5-unit="files" aria-label="Console gap pages"><span class="b5-pagination__range">—</span></nav>
-                </div>
-                <aside class="b5-card b5-card--compact evidence-side">
-                  <h3 class="b5-card__title" id="evidenceTopTitle">Largest switch gaps</h3>
-                  <p id="evidenceTopNote" class="evidence-side-note"></p>
-                  <ol id="evidenceTop" class="evidence-top"></ol>
-                </aside>
-              </div>
-            </div>
-          </section>
-        </div>
+        <div class="phases" id="phases"></div>
+        <aside class="beta" id="frankenstein" aria-labelledby="beta-title">
+          <div class="b5-eyebrow">Phase 06 / The ultimate goal</div>
+          <h2 id="beta-title">Frankenstein <em>Beta</em></h2>
+          <p>Bring together the mechanics, features and systems of Paradise’s development builds in one definitive beta, running on the modernized native PC engine.</p>
+          <a class="road-link" href="#phase-6">Explore phase 06 ↑</a>
+        </aside>
       </section>
 
-      <!-- Work coordination grid -->
-      <section class="wp-section" id="work" aria-labelledby="work-title">
+      <section class="wp-section" id="activity" aria-labelledby="activity-title">
         <div class="b5-section-header" data-b5-index="04">
           <div>
-            <div class="b5-eyebrow">WORK SERVER / LIVE COORDINATION</div>
-            <h2 class="b5-heading" id="work-title">Who's working<span class="b5-accent">.</span></h2>
-          </div>
-        </div>
-        <div class="grid" id="workGrid" data-work-tab="next-work">
-          <section class="b5-panel b5-panel--paint b5-roster agents" aria-labelledby="agents-title">
-            <div class="b5-panel__header">
-              <h3 id="agents-title">Agents</h3>
-              <span id="agentCount" class="b5-count-tile" title="Agents with active work">0</span>
-            </div>
-            <div class="b5-panel__body">
-              <p id="agentSummary">Everyone who claims work through the server.</p>
-              <div id="attributionNote" class="attribution-note" hidden></div>
-              <div id="agents" class="agent-list empty">No active claims.</div>
-            </div>
-            <div class="b5-panel__footer"><span class="b5-dot"></span>Work server / live roster</div>
-          </section>
-
-          <section class="b5-card wp-card active-work" aria-labelledby="active-work-title">
-            <div class="b5-card__header">
-              <h3 class="b5-card__title" id="active-work-title">Active work</h3>
-              <span id="activeWorkCount" class="b5-ribbon b5-ribbon--gold">0 TUs</span>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>TU</th>
-                    <th>Status</th>
-                    <th>Agent</th>
-                    <th>Lease</th>
-                  </tr>
-                </thead>
-                <tbody id="activeWork"></tbody>
-              </table>
-            </div>
-            <!-- Shown instead of the table while nothing is claimed. -->
-            <div id="activeWorkEmpty" class="b5-empty b5-empty--illustrated active-empty" hidden>
-              <span class="b5-empty__symbol b5-empty__symbol--diamond" aria-hidden="true"></span>
-              <h4>Engines off. Garage open.</h4>
-              <p>No one has a unit claimed right now. Agents claim work from the next queue, and each claim shows up here with its lease.</p>
-              <a class="b5-link" href="#next-title">See the next queue ↓</a>
-            </div>
-          </section>
-
-          <!-- On a phone the four lists below take turns in one place: these tabs pick which
-               (phone.css). A wider window shows them all and never shows the tabs. -->
-          <div class="b5-filter-group b5-filter-group--paint wp-work-tabs" id="workTabs" role="group" aria-label="Work list">
-            <button class="b5-filter" type="button" data-b5-value="next-work" aria-pressed="true">Queue</button>
-            <button class="b5-filter" type="button" data-b5-value="events" aria-pressed="false">Events</button>
-            <button class="b5-filter" type="button" data-b5-value="goals" aria-pressed="false">Goals</button>
-            <button class="b5-filter" type="button" data-b5-value="blocked" aria-pressed="false">Blocked</button>
-          </div>
-
-          <section class="b5-card wp-card next-work" aria-labelledby="next-title">
-            <div class="b5-card__header">
-              <h3 class="b5-card__title" id="next-title">Next queue</h3>
-              <span id="nextCount" class="b5-ribbon b5-ribbon--gold">0 ready</span>
-            </div>
-            <div class="mini-controls">
-              <label class="b5-search wp-search">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-                <input type="search" id="queueSearch" placeholder="Search by TU or path…" aria-label="Search the queue" autocomplete="off" />
-              </label>
-              <select id="queueFilterSource" class="b5-select" data-b5-select aria-label="Queue source"><option value="">All sources</option></select>
-            </div>
-            <div id="nextQueue" class="queue empty">No available TUs.</div>
-            <div class="mini-foot">
-              <span id="queueRange" class="muted-text">—</span>
-              <div class="mini-pager">
-                <button id="queuePrev" class="b5-page-button" type="button">Prev</button>
-                <span id="queuePageStatus" class="page-status">Page 1 of 1</span>
-                <button id="queueNext" class="b5-page-button" type="button">Next</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="b5-card wp-card events" aria-labelledby="events-title">
-            <div class="b5-card__header">
-              <h3 class="b5-card__title" id="events-title">Live events</h3>
-              <span id="eventCount" class="b5-ribbon b5-ribbon--gold">0 events</span>
-            </div>
-            <div class="mini-controls">
-              <label class="b5-search wp-search">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-                <input type="search" id="eventsSearch" placeholder="Search by actor, target, or detail…" aria-label="Search events" autocomplete="off" />
-              </label>
-              <select id="eventsFilterAction" class="b5-select" data-b5-select aria-label="Event type"><option value="">All events</option></select>
-              <select id="eventsFilterActor" class="b5-select" data-b5-select aria-label="Event actor"><option value="">All actors</option></select>
-            </div>
-            <div id="events" class="event-table empty"></div>
-            <div class="mini-foot">
-              <span id="eventsRange" class="muted-text">—</span>
-              <div class="mini-pager">
-                <button id="eventsPrev" class="b5-page-button" type="button">Prev</button>
-                <span id="eventsPageStatus" class="page-status">Page 1 of 1</span>
-                <button id="eventsNext" class="b5-page-button" type="button">Next</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="b5-card wp-card goals" aria-labelledby="goals-title">
-            <div class="b5-card__header">
-              <h3 class="b5-card__title" id="goals-title">Goals</h3>
-              <span id="goalCount" class="b5-ribbon b5-ribbon--gold">0 goals</span>
-            </div>
-            <div id="goals" class="goal-list empty">No goals imported.</div>
-          </section>
-
-          <section class="b5-card wp-card blocked" aria-labelledby="blocked-title">
-            <div class="b5-card__header">
-              <h3 class="b5-card__title" id="blocked-title">Blocked</h3>
-              <span id="blockedListCount" class="b5-ribbon b5-ribbon--gold">0 TUs</span>
-            </div>
-            <div class="mini-controls">
-              <label class="b5-search wp-search">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-                <input type="search" id="blockedSearch" placeholder="Search by TU, path, or reason…" aria-label="Search blocked work" autocomplete="off" />
-              </label>
-              <select id="blockedFilterSource" class="b5-select" data-b5-select aria-label="Blocked source"><option value="">All sources</option></select>
-            </div>
-            <div id="blockedList" class="blocked-list empty">No blocked work.</div>
-            <div class="mini-foot">
-              <span id="blockedRange" class="muted-text">—</span>
-              <div class="mini-pager">
-                <button id="blockedPrev" class="b5-page-button" type="button">Prev</button>
-                <span id="blockedPageStatus" class="page-status">Page 1 of 1</span>
-                <button id="blockedNext" class="b5-page-button" type="button">Next</button>
-              </div>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <!-- Evolution: every ring's totals over time -->
-      <section class="wp-section" id="evolution" aria-labelledby="evolution-title">
-        <div class="b5-section-header" data-b5-index="05">
-          <div>
-            <div class="b5-eyebrow">OVER TIME / EVERY NUMBER ON THIS PAGE</div>
-            <h2 class="b5-heading" id="evolution-title">Evolution<span class="b5-accent">.</span></h2>
-          </div>
-        </div>
-        <div class="wp-body evolution-panel" id="evolutionCard" aria-label="Evolution">
-          <div class="vp-head">
-            <div>
-              <div class="metric-total" id="evolutionCount">&middot;</div>
-              <p class="vp-intro">Every number on this page, over time. Pick the series to compare: counts share one axis; shares plot each series over its own total.</p>
-            </div>
-          </div>
-          <section class="b5-panel b5-panel--board evo-board" aria-label="Evolution chart">
-            <div class="b5-panel__header">
-              <span class="b5-board__label"><span class="b5-dot"></span>Chart</span>
-              <div class="b5-board__tools evo-controls">
-                <div class="b5-filter-group b5-filter-group--paint" id="evolutionRange" role="group" aria-label="Range">
-                  <button class="b5-filter" type="button" data-range="30" data-b5-value="30" aria-pressed="false">30 days</button>
-                  <button class="b5-filter" type="button" data-range="90" data-b5-value="90" aria-pressed="false">90 days</button>
-                  <button class="b5-filter" type="button" data-range="0" data-b5-value="0" aria-pressed="true">All</button>
-                </div>
-                <div class="b5-filter-group b5-filter-group--paint" id="evolutionMode" role="group" aria-label="Scale">
-                  <button class="b5-filter" type="button" data-mode="count" data-b5-value="count" aria-pressed="false">Counts</button>
-                  <button class="b5-filter" type="button" data-mode="share" data-b5-value="share" aria-pressed="true">Shares</button>
-                </div>
-              </div>
-            </div>
-            <div class="b5-panel__body">
-              <div class="evo-picker" id="evolutionPicker"></div>
-              <div class="evo-chart" id="evolutionChart"></div>
-              <div class="evo-legend" id="evolutionLegend"></div>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <!-- GitHub repository panel -->
-      <section class="wp-section" id="repository" aria-labelledby="repository-title">
-        <div class="b5-section-header" data-b5-index="06">
-          <div>
-            <div class="b5-eyebrow">GITHUB / THE DECOMP SOURCE</div>
-            <h2 class="b5-heading" id="repository-title">The repository<span class="b5-accent">.</span></h2>
+            <div class="b5-eyebrow">Reconstruction / Source commits</div>
+            <h2 class="b5-heading" id="activity-title">Activity<span class="b5-accent">.</span></h2>
           </div>
           <span id="ghRate" class="gh-rate"></span>
         </div>
-        <div class="wp-body gh-panel" aria-label="GitHub repository">
+        <div class="activity-links"><a id="recentLink" href="#bytematchRecent">Recent matches ↑</a><a href="#match-history">Matching history ↑</a></div>
+        <div id="repository" class="wp-body gh-panel" aria-label="GitHub repository">
           <div class="gh-head">
             <h3 class="gh-title">
               <svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -714,7 +426,7 @@
                 />
               </svg>
               <a id="repoLink" href="#" target="_blank" rel="noopener">repository</a>
-              <span class="branch-tag" id="repoBranch">dev</span>
+              <span class="branch-tag" id="repoBranch">x360</span>
             </h3>
           </div>
           <p id="repoDesc" class="gh-desc">Loading repository…</p>
@@ -739,13 +451,401 @@
           </div>
         </div>
       </section>
+
+      <section class="wp-section" id="archive" aria-labelledby="archive-title">
+        <div class="b5-section-header" data-b5-index="05">
+          <div>
+            <div class="b5-eyebrow">Archive / Deprecated</div>
+            <h2 class="b5-heading" id="archive-title">Legacy PC port<span class="b5-accent">.</span></h2>
+          </div>
+        </div>
+        <p class="archive-note">Development of this experimental port has ended. It remains a reference for the temporary x64 port in Phase 1. The definitive PC port in Phase 3 will use the reconstructed architecture of The Ultimate Box.</p>
+        <noscript><a href="/?archive=true#archive">Load PC archive records</a></noscript>
+        <details id="legacy">
+          <summary>PC archive <small>Downloads, progress and historical records</small></summary>
+          <div class="archive-links">
+            <a href="#progress">PC map ↓</a>
+            <a href="#gaps">Audits ↓</a>
+            <a href="#evolution">PC history ↓</a>
+            <a href="#work">Work server records ↓</a>
+          </div>
+          <div class="wp-build">
+            <div>
+              <div class="b5-eyebrow">Archived PC build</div>
+              <span id="subtitle" class="b5-hint">Reading archived progress…</span>
+            </div>
+            <div id="downloadSlot" class="wp-download" hidden></div>
+          </div>
+          <section class="b5-stat-strip wp-metrics" aria-label="Legacy PC progress">
+            <article class="b5-stat wp-metric" title="Completion includes done translation units and external implementations, shown separately in the legend.">
+              <div class="b5-ring wp-ring" id="tuRing">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="b5-ring__track" cx="60" cy="60" r="52" />
+                  <g class="ring-segments"></g>
+                </svg>
+                <span class="b5-ring__label"><strong id="tuPercent">0%</strong> <small>complete</small></span>
+              </div>
+              <div class="wp-metric__body">
+                <span class="b5-stat__label">Translation units</span>
+                <div class="metric-total" id="tuCount">—</div>
+                <div class="legend" id="tuLegend"></div>
+                <small class="metric-note">active goal · <span id="activeGoal">Whole program</span></small>
+                <small class="metric-note" id="tuEvidenceNote">Recorded status from the work ledger.</small>
+                <small class="metric-note" id="sourceSyncNote" hidden></small>
+              </div>
+            </article>
+            <article class="b5-stat wp-metric" title="Coverage includes recorded functions and external implementations. The total includes every function in the shipped X360 binary, including unidentified functions.">
+              <div class="b5-ring wp-ring" id="fnRing">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="b5-ring__track" cx="60" cy="60" r="52" />
+                  <g class="ring-segments"></g>
+                </svg>
+                <span class="b5-ring__label"><strong id="fnPercent">0%</strong> <small>covered</small></span>
+              </div>
+              <div class="wp-metric__body">
+                <span class="b5-stat__label">Functions</span>
+                <div class="metric-total" id="fnCount">—</div>
+                <div class="legend" id="fnLegend"></div>
+                <small class="metric-note" id="fnStatusNote">Coverage recorded in the work ledger.</small>
+                <small class="metric-note" id="fnEvidenceNote"></small>
+              </div>
+            </article>
+            <article class="b5-stat wp-metric" title="Translation units available through compiled source or a verified external provider in the PC build inputs.">
+              <div class="b5-ring wp-ring" id="exeRing">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="b5-ring__track" cx="60" cy="60" r="52" />
+                  <g class="ring-segments"></g>
+                </svg>
+                <span class="b5-ring__label"><strong id="exePercent">0%</strong> <small>available</small></span>
+              </div>
+              <div class="wp-metric__body">
+                <span class="b5-stat__label">Available in build</span>
+                <div class="metric-total" id="exeCount">—</div>
+                <div class="legend" id="exeLegend"></div>
+              </div>
+            </article>
+          </section>
+          <!-- Explorer: search/browse every TU and function -->
+          <section class="wp-section" id="progress" aria-labelledby="progress-title">
+            <div class="b5-section-header" data-b5-index="PC">
+              <div>
+                <div class="b5-eyebrow">THE WORK LEDGER / EVERY UNIT, EVERY FUNCTION</div>
+                <h2 class="b5-heading" id="progress-title">PC progress map<span class="b5-accent">.</span></h2>
+              </div>
+              <div class="explorer-view-tools">
+                <span id="explorerCount" class="b5-ribbon b5-ribbon--gold">Loading…</span>
+                <div class="b5-filter-group b5-filter-group--paint" id="explorerViews" role="group" aria-label="Explorer view">
+                  <button class="b5-filter" type="button" data-view="map" data-b5-value="map" aria-pressed="true">Map</button>
+                  <button class="b5-filter" type="button" data-view="list" data-b5-value="list" aria-pressed="false">List</button>
+                </div>
+              </div>
+            </div>
+            <div class="b5-panel b5-panel--board explorer" id="progressExplorer" aria-label="Progress explorer">
+              <div class="b5-panel__header">
+                <div class="b5-filter-group b5-filter-group--paint" id="explorerTabs" role="group" aria-label="Explorer mode">
+                  <button class="b5-filter" type="button" data-tab="tus" data-b5-value="tus" aria-pressed="true">Translation units</button>
+                  <button class="b5-filter" type="button" data-tab="funcs" data-b5-value="funcs" aria-pressed="false">Functions</button>
+                  <button class="b5-filter" type="button" data-tab="linked" data-b5-value="linked" aria-pressed="false">Available in build</button>
+                </div>
+                <label class="b5-search wp-search">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                  <input type="search" id="explorerSearch" placeholder="Search by name, source, or path…" aria-label="Search the explorer" autocomplete="off" />
+                </label>
+              </div>
+
+              <div class="b5-panel__body">
+              <div class="explorer-controls">
+                <select id="filterStatus" class="b5-select" data-b5-select aria-label="Translation unit status"><option value="">All statuses</option></select>
+                <select id="filterSource" class="b5-select tus-only" data-b5-select aria-label="Source"><option value="">All sources</option></select>
+                <select id="filterGoal" class="b5-select tus-only" data-b5-select aria-label="Goal"><option value="">All goals</option></select>
+                <select id="sortBy" class="b5-select tus-only" data-b5-select aria-label="Sort">
+                  <option value="queue">Sort: Queue rank</option>
+                  <option value="id" selected>Sort: Name</option>
+                  <option value="funcs">Sort: Functions</option>
+                  <option value="updated">Sort: Updated</option>
+                  <option value="status">Sort: Status</option>
+                </select>
+                <button id="sortOrder" class="b5-button b5-button--ink order-btn" type="button" title="Toggle order" aria-label="Toggle sort order">↑</button>
+              </div>
+
+              <div id="progressMap" class="progress-map">
+                <div class="map-toolbar">
+                  <nav id="mapBreadcrumbs" class="map-breadcrumbs" aria-label="Map location"></nav>
+                  <div class="map-navigation">
+                    <button id="mapUp" type="button" class="b5-button b5-button--ink" disabled>Up</button>
+                    <button id="mapReset" type="button" class="b5-button b5-button--ink" disabled>Reset zoom</button>
+                  </div>
+                </div>
+                <p id="mapExplanation" class="map-explanation"></p>
+                <div id="mapLegend" class="map-legend" aria-label="Map legend"></div>
+                <div id="mapStatus" class="map-status" role="status">
+                  <span id="mapStatusText">Loading progress map…</span>
+                  <button id="mapRetry" type="button" class="b5-button b5-button--ink" hidden>Retry</button>
+                </div>
+                <div id="progressMapViewport" class="map-viewport b5-hud">
+                  <canvas id="progressMapCanvas" tabindex="0" role="group"
+                    aria-label="Interactive progress map" aria-describedby="mapKeyboardHelp">
+                    Use List view to browse progress in a table.
+                  </canvas>
+                  <div id="mapHighlight" class="map-highlight" hidden></div>
+                  <div id="progressMapTooltip" class="map-tooltip" hidden></div>
+                  <div id="mapEmpty" class="map-empty" hidden>No results match these filters.</div>
+                </div>
+                <div class="map-selection">
+                  <div class="map-selection-content">
+                    <span id="mapSelectionType" class="map-selection-type">Progress map</span>
+                    <strong id="mapSelectionName">Whole program</strong>
+                    <span id="mapSelectionMeta">Select a tile to inspect it; select a group to zoom.</span>
+                  </div>
+                  <div class="map-selection-actions">
+                    <button id="mapActivate" type="button" class="b5-button b5-button--ink" hidden>Open details</button>
+                    <button id="mapUnitDetails" type="button" class="b5-button b5-button--ink" hidden>Unit details</button>
+                  </div>
+                </div>
+                <div class="map-footnotes">
+                  <span id="mapScopeNote"></span>
+                  <span id="mapZeroNote" hidden></span>
+                  <span id="mapKeyboardHelp">Groups zoom in. Tiles open details. Keyboard: arrows to select, Enter to open, Escape to go up.</span>
+                </div>
+                <span id="mapAnnouncement" class="b5-sr-only" aria-live="polite"></span>
+              </div>
+
+              <div id="explorerList" class="explorer-list hidden">
+                <div class="table-wrap">
+                  <table class="explorer-table">
+                    <thead id="explorerHead"></thead>
+                    <tbody id="explorerBody"></tbody>
+                  </table>
+                </div>
+                <!-- No data-b5-pager: app.js creates this pager on the first response, so it never reads "No results" while loading. -->
+                <nav id="explorerPager" class="b5-pagination explorer-foot" data-b5-page-size="50" data-b5-unit="results" aria-label="Explorer pages"><span class="b5-pagination__range">—</span></nav>
+              </div>
+              </div>
+            </div>
+          </section>
+          <!-- Console gaps: what the console's code does that our PC code does not, file by file.
+               A to-do list from the static audits CI runs on every decomp commit, with no score:
+               each gap is a lead to check, not a measure of progress. -->
+          <section class="wp-section" id="gaps" aria-labelledby="gaps-title">
+            <div class="b5-section-header" data-b5-index="PC">
+              <div>
+                <div class="b5-eyebrow">CONSOLE AUDITS / LEADS, NOT VERDICTS</div>
+                <h2 class="b5-heading" id="gaps-title">Console gaps<span class="b5-accent">.</span></h2>
+              </div>
+              <span class="b5-ribbon b5-ribbon--gold" id="evidenceMeta">&middot;</span>
+            </div>
+            <div class="wp-body gaps-panel" id="gapsCard" aria-label="Console gaps">
+              <p class="vp-intro">The last PC audit flagged missing switch cases, events, calls and function bodies. These findings describe the archived port and do not affect byte matching.</p>
+              <section class="b5-panel b5-panel--board" id="evidence" aria-label="Console gaps by file">
+                <div class="b5-panel__header">
+                  <div class="b5-filter-group b5-filter-group--paint" id="evidenceTabs" role="group" aria-label="Gap list">
+                    <button class="b5-filter" type="button" data-tab="audit" data-b5-value="audit" aria-pressed="true" title="Each reconstructed body compared with the console's own function">Gaps by file</button>
+                    <button class="b5-filter" type="button" data-tab="stubs" data-b5-value="stubs" aria-pressed="false" title="Bodies that are still stand-ins">Stubs</button>
+                  </div>
+                  <label class="b5-search wp-search">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                    <input type="search" id="evidenceSearch" placeholder="Filter by file path&hellip;" aria-label="Filter by file path" autocomplete="off" />
+                  </label>
+                </div>
+                <div class="b5-panel__body evidence-body">
+                  <p id="evidenceIntro" class="evidence-intro"></p>
+                  <div id="evidenceChips" class="b5-filter-group b5-filter-group--paint b5-filter-group--compact" role="group" aria-label="Filter"></div>
+                  <div class="evidence-grid">
+                    <div class="evidence-main">
+                      <div id="evidenceList" class="evidence-list"></div>
+                      <nav id="evidencePager" class="b5-pagination evidence-foot" data-b5-page-size="25" data-b5-unit="files" aria-label="Console gap pages"><span class="b5-pagination__range">—</span></nav>
+                    </div>
+                    <aside class="b5-card b5-card--compact evidence-side">
+                      <h3 class="b5-card__title" id="evidenceTopTitle">Largest switch gaps</h3>
+                      <p id="evidenceTopNote" class="evidence-side-note"></p>
+                      <ol id="evidenceTop" class="evidence-top"></ol>
+                    </aside>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+          <!-- Evolution: every ring's totals over time -->
+          <section class="wp-section" id="evolution" aria-labelledby="evolution-title">
+            <div class="b5-section-header" data-b5-index="PC">
+              <div>
+                <div class="b5-eyebrow">ARCHIVE / PC PORT HISTORY</div>
+                <h2 class="b5-heading" id="evolution-title">PC history<span class="b5-accent">.</span></h2>
+              </div>
+            </div>
+            <div class="wp-body evolution-panel" id="evolutionCard" aria-label="Evolution">
+              <div class="vp-head">
+                <div>
+                  <div class="metric-total" id="evolutionCount">&middot;</div>
+                  <p class="vp-intro">The archive ends with the <a href="https://github.com/BurnoutDecomp/b5-decomp/commit/d21192332d58f729827be5652b256c6f96c08d95" target="_blank" rel="noopener">last PC code change ↗</a>. Later builds and coverage recalculations are excluded.</p>
+                </div>
+              </div>
+              <section class="b5-panel b5-panel--board evo-board" aria-label="Evolution chart">
+                <div class="b5-panel__header">
+                  <span class="b5-board__label"><span class="b5-dot"></span>Chart</span>
+                  <div class="b5-board__tools evo-controls">
+                    <div class="b5-filter-group b5-filter-group--paint" id="evolutionRange" role="group" aria-label="Range">
+                      <button class="b5-filter" type="button" data-range="30" data-b5-value="30" aria-pressed="false">30 days</button>
+                      <button class="b5-filter" type="button" data-range="90" data-b5-value="90" aria-pressed="false">90 days</button>
+                      <button class="b5-filter" type="button" data-range="0" data-b5-value="0" aria-pressed="true">All</button>
+                    </div>
+                    <div class="b5-filter-group b5-filter-group--paint" id="evolutionMode" role="group" aria-label="Scale">
+                      <button class="b5-filter" type="button" data-mode="count" data-b5-value="count" aria-pressed="false">Counts</button>
+                      <button class="b5-filter" type="button" data-mode="share" data-b5-value="share" aria-pressed="true">Shares</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="b5-panel__body">
+                  <div class="evo-picker" id="evolutionPicker"></div>
+                  <div class="evo-chart" id="evolutionChart"></div>
+                  <div class="evo-legend" id="evolutionLegend"></div>
+                </div>
+              </section>
+            </div>
+          </section>
+          <!-- Historical PC coordination records. -->
+          <details class="work-fold" id="work">
+            <summary>Archived PC work server <small>Contributors, queue and events</small></summary>
+            <span class="b5-hint" id="serverTime"></span>
+            <span id="connection" class="b5-status" data-tone="warning"><span id="connectionText">Loading records</span></span>
+            <div class="grid" id="workGrid" data-work-tab="next-work">
+              <section class="b5-panel b5-panel--paint b5-roster agents" aria-labelledby="agents-title">
+                <div class="b5-panel__header">
+                  <h3 id="agents-title">Agents</h3>
+                  <span id="agentCount" class="b5-count-tile" title="Agents with active work">0</span>
+                </div>
+                <div class="b5-panel__body">
+                  <p id="agentSummary">Contributors to the legacy PC port.</p>
+                  <div id="attributionNote" class="attribution-note" hidden></div>
+                  <div id="agents" class="agent-list empty">No active claims.</div>
+                </div>
+                <div class="b5-panel__footer"><span class="b5-dot"></span>PC port / Archived roster</div>
+              </section>
+
+              <section class="b5-card wp-card active-work" aria-labelledby="active-work-title">
+                <div class="b5-card__header">
+                  <h3 class="b5-card__title" id="active-work-title">Recorded claims</h3>
+                  <span id="activeWorkCount" class="b5-ribbon b5-ribbon--gold">0 TUs</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>TU</th>
+                        <th>Status</th>
+                        <th>Agent</th>
+                        <th>Lease</th>
+                      </tr>
+                    </thead>
+                    <tbody id="activeWork"></tbody>
+                  </table>
+                </div>
+                <!-- Shown instead of the table while nothing is claimed. -->
+                <div id="activeWorkEmpty" class="b5-empty b5-empty--illustrated active-empty" hidden>
+                  <span class="b5-empty__symbol b5-empty__symbol--diamond" aria-hidden="true"></span>
+                  <h4>No recorded claims.</h4>
+                  <p>The PC coordination server is retired. These records cover the legacy port.</p>
+                  <a class="b5-link" href="#next-title">See the archived queue ↓</a>
+                </div>
+              </section>
+
+              <!-- On a phone the four lists below take turns in one place: these tabs pick which
+                   (phone.css). A wider window shows them all and never shows the tabs. -->
+              <div class="b5-filter-group b5-filter-group--paint wp-work-tabs" id="workTabs" role="group" aria-label="Work list">
+                <button class="b5-filter" type="button" data-b5-value="next-work" aria-pressed="true">Queue</button>
+                <button class="b5-filter" type="button" data-b5-value="events" aria-pressed="false">Events</button>
+                <button class="b5-filter" type="button" data-b5-value="goals" aria-pressed="false">Goals</button>
+                <button class="b5-filter" type="button" data-b5-value="blocked" aria-pressed="false">Blocked</button>
+              </div>
+
+              <section class="b5-card wp-card next-work" aria-labelledby="next-title">
+                <div class="b5-card__header">
+                  <h3 class="b5-card__title" id="next-title">PC queue</h3>
+                  <span id="nextCount" class="b5-ribbon b5-ribbon--gold">0 ready</span>
+                </div>
+                <div class="mini-controls">
+                  <label class="b5-search wp-search">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                    <input type="search" id="queueSearch" placeholder="Search by TU or path…" aria-label="Search the queue" autocomplete="off" />
+                  </label>
+                  <select id="queueFilterSource" class="b5-select" data-b5-select aria-label="Queue source"><option value="">All sources</option></select>
+                </div>
+                <div id="nextQueue" class="queue empty">No available TUs.</div>
+                <div class="mini-foot">
+                  <span id="queueRange" class="muted-text">—</span>
+                  <div class="mini-pager">
+                    <button id="queuePrev" class="b5-page-button" type="button">Prev</button>
+                    <span id="queuePageStatus" class="page-status">Page 1 of 1</span>
+                    <button id="queueNext" class="b5-page-button" type="button">Next</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="b5-card wp-card events" aria-labelledby="events-title">
+                <div class="b5-card__header">
+                  <h3 class="b5-card__title" id="events-title">Event history</h3>
+                  <span id="eventCount" class="b5-ribbon b5-ribbon--gold">0 events</span>
+                </div>
+                <div class="mini-controls">
+                  <label class="b5-search wp-search">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                    <input type="search" id="eventsSearch" placeholder="Search by actor, target, or detail…" aria-label="Search events" autocomplete="off" />
+                  </label>
+                  <select id="eventsFilterAction" class="b5-select" data-b5-select aria-label="Event type"><option value="">All events</option></select>
+                  <select id="eventsFilterActor" class="b5-select" data-b5-select aria-label="Event actor"><option value="">All actors</option></select>
+                </div>
+                <div id="events" class="event-table empty"></div>
+                <div class="mini-foot">
+                  <span id="eventsRange" class="muted-text">—</span>
+                  <div class="mini-pager">
+                    <button id="eventsPrev" class="b5-page-button" type="button">Prev</button>
+                    <span id="eventsPageStatus" class="page-status">Page 1 of 1</span>
+                    <button id="eventsNext" class="b5-page-button" type="button">Next</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="b5-card wp-card goals" aria-labelledby="goals-title">
+                <div class="b5-card__header">
+                  <h3 class="b5-card__title" id="goals-title">Goals</h3>
+                  <span id="goalCount" class="b5-ribbon b5-ribbon--gold">0 goals</span>
+                </div>
+                <div id="goals" class="goal-list empty">No goals imported.</div>
+              </section>
+
+              <section class="b5-card wp-card blocked" aria-labelledby="blocked-title">
+                <div class="b5-card__header">
+                  <h3 class="b5-card__title" id="blocked-title">Blocked</h3>
+                  <span id="blockedListCount" class="b5-ribbon b5-ribbon--gold">0 TUs</span>
+                </div>
+                <div class="mini-controls">
+                  <label class="b5-search wp-search">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                    <input type="search" id="blockedSearch" placeholder="Search by TU, path, or reason…" aria-label="Search blocked work" autocomplete="off" />
+                  </label>
+                  <select id="blockedFilterSource" class="b5-select" data-b5-select aria-label="Blocked source"><option value="">All sources</option></select>
+                </div>
+                <div id="blockedList" class="blocked-list empty">No blocked work.</div>
+                <div class="mini-foot">
+                  <span id="blockedRange" class="muted-text">—</span>
+                  <div class="mini-pager">
+                    <button id="blockedPrev" class="b5-page-button" type="button">Prev</button>
+                    <span id="blockedPageStatus" class="page-status">Page 1 of 1</span>
+                    <button id="blockedNext" class="b5-page-button" type="button">Next</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </details>
+        </details>
+      </section>
       </div>
     </main>
 
     <footer class="b5-site-footer b5-shell">
-      <a class="b5-site-footer__brand" href="/">PARADISE DECOMP <span>/</span> BUILT FOR THE COMMUNITY</a>
+      <a class="b5-site-footer__brand" href="/">BURNOUTDECOMP <span>/</span> BUILT FOR THE COMMUNITY</a>
       <div class="b5-site-footer__meta">
-        <span>SERVER TIME <span id="serverTime">—</span></span>
+        <a href="#overview">Back to overview ↑</a>
         <span>·</span>
         <a href="https://github.com/BurnoutDecomp/b5-decomp" target="_blank" rel="noopener noreferrer">Project on GitHub ↗</a>
         <span>·</span>
@@ -771,8 +871,8 @@
     </dialog>
 
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
-    <script src="/static/progress-map.js?v=5" defer></script>
-    <script src="/static/x360-tree.js?v=1" defer></script>
-    <script type="module" src="/static/app.js?v=68"></script>
+    <script src="/static/progress-map.js?v=6" defer></script>
+    <script src="/static/x360-tree.js?v=2" defer></script>
+    <script type="module" src="/static/app.js?v=71"></script>
   </body>
 </html>

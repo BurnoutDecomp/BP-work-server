@@ -96,6 +96,9 @@ def _revision(doc: dict[str, Any]) -> str:
 def _stats(totals: dict[str, Any]) -> dict[str, Any]:
     game = totals.get("game", {})
     return {
+        # Older summaries retained only source coverage. Never infer their SDK size.
+        "image_bytes": totals.get("all", {}).get("bytes"),
+        "matched_bytes": totals.get("all", {}).get("matched_bytes"),
         "functions": int(game.get("functions") or 0),
         "bytes": int(game.get("bytes") or 0),
         "exact": int(game.get("exact") or 0),
@@ -169,6 +172,11 @@ def import_bytematch(con: sqlite3.Connection, progress: Path, now: str,
         con.execute("INSERT INTO bytematch_meta(key, value) VALUES(?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, json.dumps(value, sort_keys=True)))
     stats = _stats(totals)
+    if stats["image_bytes"] is None or stats["matched_bytes"] is None:
+        stats["image_bytes"], stats["matched_bytes"] = con.execute(
+            "SELECT SUM(size), SUM(CASE WHEN status IN ('exact', 'sdk') THEN size ELSE 0 END) "
+            "FROM bytematch_func"
+        ).fetchone()
     con.execute("INSERT INTO bytematch_run(revision, b5_commit, generated_at, imported_at, stats_json) "
                 "VALUES(?, ?, ?, ?, ?)", (revision, meta.get("b5_commit"), meta.get("generated_at"), now,
                                          json.dumps(stats, sort_keys=True)))

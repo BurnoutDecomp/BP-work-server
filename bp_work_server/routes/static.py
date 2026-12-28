@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
+from bp_work_server.project import ACTIVE, BUILDS
 from bp_work_server.services.page import dashboard_page
 
 router = APIRouter()
@@ -54,10 +55,13 @@ class StaticAssets(StaticFiles):
 
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request) -> HTMLResponse:
+@router.get("/builds/{target}", response_class=HTMLResponse)
+async def dashboard(request: Request, target: str = ACTIVE) -> HTMLResponse:
+    if target not in BUILDS:
+        raise HTTPException(status_code=404, detail="Unknown reconstruction target")
     html = static_dir().joinpath("index.html").read_text(encoding="utf-8")
     # The figures go out in the page itself, for whoever reads it without running app.js.
-    html = await dashboard_page(request.app, html)
+    html = await dashboard_page(request.app, html, target, archive=request.query_params.get("archive") == "true")
     if not is_preview_bot(request.headers.get("user-agent")):
         html = html.replace(THEME_COLOR_META, "")
     # The page differs by client: no cache may hand a bot's copy to a browser. Its figures
