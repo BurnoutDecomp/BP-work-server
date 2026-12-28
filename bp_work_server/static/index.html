@@ -29,17 +29,21 @@
       property="og:description"
       content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
-    <meta property="og:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
-    <meta property="og:image:alt" content="Paradise City seal" />
+    <meta property="og:image" content="https://decomp.adriwin.fr/static/burnoutdecomp-social-v2.1.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
+    <meta property="og:image:alt" content="BurnoutDecomp logo" />
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="BurnoutDecomp — Burnout Paradise Decompilation" />
     <meta
       name="twitter:description"
       content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
-    <meta name="twitter:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
+    <meta name="twitter:image" content="https://decomp.adriwin.fr/static/burnoutdecomp-social-v2.1.png" />
+    <meta name="twitter:image:alt" content="BurnoutDecomp logo" />
 
     <!-- Embed accent color (Discord left bar). Served to link-preview bots only
          (routes/static.py): a browser that gets it may paint the page's scrollbars with it. -->
@@ -47,14 +51,15 @@
 
     <!-- Type, components and artwork: the shared b5-decomp-webui build in static/b5-ui
          (static/b5-ui/webui.json names its version). app.css lays out this dashboard. -->
-    <link rel="icon" type="image/svg+xml" href="/static/b5-ui/assets/favicon.svg" />
+    <link rel="icon" type="image/png" href="/static/burnoutdecomp-icon-v2.1.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/burnoutdecomp-icon-v2.1.png" />
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/app.css?v=78" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
     <link rel="stylesheet" href="/static/phone.css?v=9" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=16" />
+    <link rel="stylesheet" href="/static/project.css?v=17" />
     <link rel="stylesheet" href="/static/controls.css?v=5" />
   </head>
   <body class="b5-page">
@@ -76,7 +81,7 @@
     <div class="b5-scenery" aria-hidden="true"></div>
     <header class="b5-site-header b5-shell">
       <a class="b5-brand" href="/" aria-label="Decomp progress home">
-        <img class="b5-brand__mark" src="/static/b5-ui/assets/seal-paradise-city.png" width="54" height="54" alt="" />
+        <img class="b5-brand__mark" src="/static/burnoutdecomp-mark-v2.1.png" width="54" height="54" alt="" />
         <span>BURNOUTDECOMP<span class="b5-brand__subtitle">BURNOUT PARADISE</span></span>
       </a>
       <!-- The license chip appears after the headline progress has scrolled away. -->

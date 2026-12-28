@@ -143,6 +143,22 @@ def test_the_page_is_sent_with_the_figures_in_it(tmp_path):
     assert set(template_ids(template())) <= set(template_ids(text))
 
 
+@pytest.mark.parametrize(("path", "bot"), [("/", "Discordbot/2.0"), ("/builds/v16-ps3", "Twitterbot/1.0")])
+def test_link_previews_use_the_burnoutdecomp_logo(tmp_path, path, bot):
+    client = make_client(tmp_path)
+    page = client.get(path, headers={"User-Agent": bot}).text
+    image = re.search(r'property="og:image" content="(https://decomp\.adriwin\.fr/static/burnoutdecomp-[^"]+)"', page)
+    assert image and f'name="twitter:image" content="{image[1]}"' in page
+    assert 'property="og:image:alt" content="BurnoutDecomp logo"' in page
+    assert "seal-paradise-city.png" not in page
+    response = client.get(image[1])
+    assert response.status_code == 200 and response.headers["content-type"] == "image/png"
+    # PNG's IHDR dimensions must match the size advertised to crawlers.
+    for axis, offset in (("width", 16), ("height", 20)):
+        size = int.from_bytes(response.content[offset:offset + 4], "big")
+        assert f'property="og:image:{axis}" content="{size}"' in page
+
+
 def test_text_from_the_database_is_escaped(tmp_path):
     page = make_client(tmp_path).get("/?archive=true").text
 

@@ -1,5 +1,22 @@
 /* Project home. The shared UI provides the paint, scenery, type and controls. */
 [hidden] { display: none !important; }
+
+/* The Illustrator export has a square artboard with space around the mark. */
+.b5-brand__mark {
+  filter: none;
+  opacity: 1;
+  transform: translateY(4%) scale(1.45);
+}
+.wp-license-card::before, .wp-download .lp-seal {
+  background-image: url("./burnoutdecomp-mark-v2.1.png");
+  filter: none;
+}
+.wp-license-card::before {
+  right: -24px;
+  bottom: -32px;
+  opacity: .11;
+}
+
 .hero-links, .activity-links, .archive-links {
   display: flex;
   align-items: center;
