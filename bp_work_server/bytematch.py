@@ -16,6 +16,8 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from functools import lru_cache
+from importlib.resources import files as package_files
 from pathlib import Path
 from typing import Any, Callable
 
@@ -96,7 +98,7 @@ def _revision(doc: dict[str, Any]) -> str:
 def _stats(totals: dict[str, Any]) -> dict[str, Any]:
     game = totals.get("game", {})
     return {
-        # Older summaries retained only source coverage. Never infer their SDK size.
+        # New runs keep whole-image counts directly. Older ARTIST reports are joined on read.
         "image_bytes": totals.get("all", {}).get("bytes"),
         "matched_bytes": totals.get("all", {}).get("matched_bytes"),
         "functions": int(game.get("functions") or 0),
@@ -196,6 +198,41 @@ def _meta(con: sqlite3.Connection, key: str, default: Any) -> Any:
     except sqlite3.OperationalError:
         return default
     return json.loads(row["value"]) if row else default
+
+
+@lru_cache(maxsize=1)
+def _artist_byte_counts() -> dict[tuple, tuple[int, int]]:
+    """Archived ARTIST inventories, indexed by exact publication and observed counts.
+
+    The first 1,811 imports omitted library and unnamed byte sizes. The original
+    workflow reports retained them. Group identical inventories in the packaged
+    data but require an explicit timestamp for each run, never an interpolation.
+    """
+    source = package_files("bp_work_server").joinpath("artist-history.json")
+    records = json.loads(source.read_text(encoding="utf-8"))["reports"]
+    return {
+        (stamp, size, functions, sdk, unnamed): (sdk_bytes, unnamed_bytes)
+        for size, functions, sdk, unnamed, sdk_bytes, unnamed_bytes, stamps in records
+        for stamp in stamps
+    }
+
+
+def restore_artist_history(points: list[dict]) -> None:
+    """Fill omitted totals in freshly read ARTIST rows without changing the database."""
+    for p in points:
+        if p.get("image_bytes") is not None and p.get("matched_bytes") is not None:
+            continue
+        key = (p.get("generated_at"), p.get("bytes"), p.get("functions"), p.get("sdk"), p.get("unnamed"))
+        sizes = _artist_byte_counts().get(key)
+        if sizes is None or p.get("exact_bytes") is None:
+            continue
+        sdk_bytes, unnamed_bytes = sizes
+        # The ring divides by the sum of all catalogued function sizes. Some
+        # early reports' all.bytes omitted bytes present in the status buckets.
+        if p.get("image_bytes") is None:
+            p["image_bytes"] = p["bytes"] + sdk_bytes + unnamed_bytes
+        if p.get("matched_bytes") is None:
+            p["matched_bytes"] = p["exact_bytes"] + sdk_bytes
 
 
 def history(con: sqlite3.Connection, limit: int = 365) -> list[dict[str, Any]]:

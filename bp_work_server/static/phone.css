@@ -2,7 +2,7 @@
    The dashboard on a phone. index.html loads this sheet for windows up to 680 px wide,
    after app.css, so each rule here replaces the wider layout's rule of the same name.
    The same page, packed for the width: smaller type, figures and rings; controls that
-   stay one row and slide sideways when they run long; short pages of a list instead of
+   wrap when they run long; short pages of a list instead of
    scrolling boxes inside the page; and the long explanations folded to their first lines
    (app.js adds the button that opens them).
    ============================================================ */
@@ -37,10 +37,6 @@ html:has(.b5-site-header) {
   margin-top: 34px;
   padding-top: 22px;
   font-size: 13px;
-}
-
-.wp-section::before {
-  width: 96px;
 }
 
 .wp-sections > .wp-section:first-child {
@@ -283,10 +279,6 @@ html:has(.b5-site-header) {
   letter-spacing: 0.4px;
 }
 
-.b5-section-header[data-b5-index]::before {
-  font-size: 62px;
-}
-
 .wp-main .b5-ribbon {
   padding: 2px 9px;
   font-size: 10px;
@@ -312,55 +304,17 @@ html:has(.b5-site-header) {
 }
 
 /* ---------- Controls ---------- */
-/* A row of painted filters stays one row and slides sideways when it is wider than the
-   phone. The padding keeps the active filter's paint, which overhangs its button, in view. */
 .wp-main .b5-filter-group--paint {
-  flex-wrap: nowrap;
-  gap: 2px;
-  max-width: calc(100% + 20px);
-  margin-inline: -8px -12px;
-  padding: 4px 12px 4px 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.wp-main .b5-filter-group--paint::-webkit-scrollbar {
-  display: none;
-}
-
-/* A row that runs past the edge fades out there, until it is slid to its end. The fade
-   follows the row's own scroll; a row that fits has no scroll timeline and no fade. */
-@property --wp-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes wp-fade-end {
-  from {
-    --wp-fade: 32px;
-  }
-  to {
-    --wp-fade: 0px;
-  }
-}
-
-@supports (animation-timeline: scroll()) {
-  .wp-main .b5-filter-group--paint,
-  .evo-group {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--wp-fade)), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - var(--wp-fade)), transparent);
-    animation: wp-fade-end linear both;
-    animation-timeline: scroll(self inline);
-  }
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 2px 4px;
 }
 
 .wp-main .b5-filter-group--paint .b5-filter {
   flex: none;
-  min-height: 32px;
-  padding: 5px 11px;
-  font-size: 14px;
+  min-height: 38px;
+  padding: 5px 12px;
+  font-size: 15px;
 }
 
 .wp-main .b5-filter-group--paint .b5-filter > span {
@@ -708,8 +662,14 @@ html:has(.b5-site-header) {
 }
 
 .bm-main {
-  gap: 14px;
+  gap: 16px;
 }
+.bm-unit-controls {
+  gap: 0 16px;
+  margin-bottom: 8px;
+}
+.evidence-top.bm-recent li { padding: 9px 0; }
+.bm-recent .evidence-file-path { font-size: 11.5px; }
 
 .bm-ring-row {
   grid-template-columns: auto minmax(0, 1fr);
@@ -809,13 +769,17 @@ html:has(.b5-site-header) {
 }
 
 .bm-area-row {
-  grid-template-columns: minmax(0, 1fr) 52px auto;
-  gap: 8px;
-  padding: 5px 8px;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 2px;
 }
+.bm-area-name { grid-column: 1 / -1; }
+.bm-bar { grid-area: 2 / 1; }
+.bm-area-nums { grid-area: 2 / 2; }
 
+.bm-area-name,
 .bm-area-nums {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .bm-area-list > .wp-more,
@@ -837,7 +801,7 @@ html:has(.b5-site-header) {
 
 .evidence-list {
   grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
+  gap: 0;
 }
 
 .evidence-file-meta {
@@ -862,7 +826,7 @@ html:has(.b5-site-header) {
 }
 
 .evidence-file-meta {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 /* the counts under the path, in one left-aligned run */
@@ -871,13 +835,6 @@ html:has(.b5-site-header) {
   justify-content: flex-start;
   gap: 4px;
   margin-left: 0;
-}
-
-/* a function's source and age on one line */
-.bm-row .evidence-file-meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .bm-row .evidence-file-left {
@@ -1206,75 +1163,57 @@ html:has(.b5-site-header) {
 }
 
 .evo-controls {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
+  align-items: center;
+  gap: 2px 12px;
   width: 100%;
 }
-
-.evo-controls > .b5-filter-group {
-  flex: none;
-  max-width: none;
-}
-
 .evo-controls > .b5-filter-group + .b5-filter-group {
-  padding-left: 14px;
+  padding-left: 0;
+  border: 0;
+}
+.wp-main .evo-controls .b5-filter-group--paint .b5-filter {
+  padding-inline: 8px;
+  min-height: 36px;
+  font-size: 14px;
 }
 
-/* the range and the scale still share a row on the narrowest phones */
-@media (max-width: 380px) {
-  .evo-controls .b5-filter-group--paint .b5-filter {
-    padding-inline: 8px;
-    font-size: 13px;
-  }
-
-  .evo-controls > .b5-filter-group + .b5-filter-group {
-    padding-left: 8px;
-  }
+/* Put the graph and current values in view before the longer series lists. */
+.evo-board > .b5-panel__body {
+  display: flex;
+  flex-direction: column;
 }
-
-/* each group of series one row, sliding sideways */
 .evo-picker {
+  order: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  margin: 0 0 8px;
+  gap: 10px;
+  margin: 14px 0 0;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 12px;
 }
-
-.evo-group {
-  flex-wrap: nowrap;
-  gap: 4px;
-  margin-inline: -12px;
-  padding-inline: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.evo-group::-webkit-scrollbar {
-  display: none;
-}
-
+.evo-group { gap: 3px; }
 .evo-group-name {
-  flex: none;
-  width: 72px;
-  margin-right: 0;
-  font-size: 9px;
-  line-height: 1.25;
-  letter-spacing: 0.8px;
+  width: 100%;
+  margin: 0;
+  font-size: 10px;
 }
-
 .evo-chip {
-  flex: none;
   gap: 5px;
-  padding: 3px 8px 3px 5px;
-  font-size: 11.5px;
+  padding: 4px 8px;
+  font-size: 12px;
 }
-
+.evo-chip:disabled { display: none; }
 .evo-legend {
-  gap: 2px 12px;
-  margin-top: 6px;
-  font-size: 11px;
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
 }
+.evo-legend-item { justify-content: space-between; }
+.evo-legend-values { margin-left: auto; }
+.evo-axis { font-size: 10px; }
+.evo-tip { font-size: 11px; }
 
 /* ---------- The repository ---------- */
 .gh-title {
@@ -1364,6 +1303,23 @@ html:has(.b5-site-header) {
 .file-tree {
   font-size: 12px;
 }
+
+/* Let paths take the width of the phone in the audit and work drawers. */
+.wp-drawer > .b5-dialog__header {
+  gap: 8px;
+  padding: 16px 14px 14px calc(var(--b5-drawer-cut) + 10px);
+}
+.drawer-titlebar { gap: 8px; }
+.wp-drawer .drawer-heading h2 { font-size: 14px; }
+.drawer-body { padding-inline: calc(var(--b5-drawer-cut) + 10px) 14px; }
+.kv { flex-direction: column; gap: 2px; }
+.kv-label { width: auto; }
+.audit-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.audit-summary .b5-summary { padding: 8px; }
+.audit-summary .b5-summary strong { font-size: 22px; }
+.fb-chips .b5-filter { max-width: 100%; white-space: normal; }
+.fb-head .dep-name { flex-basis: calc(100% - 24px); }
+.fb-sort { max-width: 100%; }
 
 /* ---------- Footer ---------- */
 .b5-site-footer {

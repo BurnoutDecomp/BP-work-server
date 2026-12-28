@@ -2,7 +2,7 @@
 // are the shared b5-decomp-webui components in /static/b5-ui (webui.json names the build);
 // this module fetches the data and renders the domain views.
 import { closeDialog, createFilterGroup, createPager, createSelect, enhance, openDialog, setProgress } from "./b5-ui/b5-ui.js";
-import { createHistoryChart, matchingPoints } from "./history-chart.js";
+import { createHistoryChart, matchingPoints, matchingSeries } from "./history-chart.js?v=2";
 import { renderDownloadDesign } from "./b5-ui/download-designs.js";
 
 // The download control's design: any of the b5-ui download designs, which all read the same
@@ -2847,6 +2847,15 @@ initPhoneLayout();
 
 function initProject() {
   for (const chooser of document.querySelectorAll(".target-chooser")) {
+    chooser.addEventListener("toggle", () => {
+      if (!chooser.open) return;
+      const rect = chooser.querySelector("summary").getBoundingClientRect();
+      const above = rect.top - document.querySelector(".b5-site-header").getBoundingClientRect().bottom;
+      const below = window.innerHeight - rect.bottom;
+      const menu = chooser.querySelector("nav");
+      chooser.classList.toggle("opens-up", above > below && below < menu.scrollHeight + 20);
+      menu.style.maxHeight = Math.max(120, Math.min(460, Math.max(above, below) - 16)) + "px";
+    });
     document.addEventListener("click", e => {
       if (!chooser.contains(e.target) || e.target.closest("a")) chooser.open = false;
     });
@@ -2860,13 +2869,49 @@ function initProject() {
   const phases = [...document.querySelectorAll(".phase")];
   const expand = el("expandPhases");
   expand.hidden = false;
-  const update = () => { expand.textContent = phases.every(p => p.open) ? "Collapse all" : "Expand all"; };
+  const stops = [...document.querySelectorAll(".route-stop")];
+  let selectedPhase;
+  const markPhase = (phase) => {
+    selectedPhase = phase;
+    for (const stop of stops) {
+      if (stop.hash === "#" + phase.id) stop.setAttribute("aria-current", "step");
+      else stop.removeAttribute("aria-current");
+    }
+  };
+  const update = () => {
+    const allOpen = phases.every(p => p.open);
+    expand.textContent = allOpen ? "Collapse all" : "Expand all";
+    expand.setAttribute("aria-expanded", String(allOpen));
+  };
+  for (const stop of stops) {
+    const phase = el(stop.hash.slice(1));
+    stop.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      phase.open = true;
+      markPhase(phase);
+      phase.querySelector("summary").focus({ preventScroll: true });
+      const stacked = window.matchMedia("(max-width: 830px)").matches;
+      phase.scrollIntoView({ block: stacked ? "start" : "nearest" });
+    });
+  }
   expand.addEventListener("click", () => {
     const open = !phases.every(p => p.open);
     for (const phase of phases) phase.open = open;
     update();
   });
-  for (const phase of phases) phase.addEventListener("toggle", update);
+  for (const phase of phases) {
+    phase.addEventListener("toggle", () => {
+      if (!phase.open && phase === selectedPhase) {
+        markPhase(phases.findLast(p => p.open) || phases[0]);
+      }
+      update();
+    });
+    phase.addEventListener("focusin", () => markPhase(phase));
+    phase.querySelector("summary").addEventListener("click", () => markPhase(phase));
+  }
+  markPhase(phases.findLast(p => p.open) || phases[0]);
+  update();
   const legacy = el("legacy");
   function showArchive() {
     if (!legacy.open) return;
@@ -2886,8 +2931,10 @@ function initProject() {
   legacy.addEventListener("toggle", showArchive);
   if (legacy.open) showArchive();
   const reveal = () => {
-    const node = el(location.hash.slice(1));
+    const node = el(location.hash === "#frankenstein" ? "paradise-recombined" : location.hash.slice(1));
     if (!node) return;
+    if (location.hash === "#frankenstein") node.scrollIntoView();
+    if (node.classList.contains("phase")) markPhase(node);
     const section = node.closest("details");
     if (section) {
       if (legacy.contains(section)) legacy.open = true;
@@ -2897,7 +2944,7 @@ function initProject() {
   };
   window.addEventListener("hashchange", reveal);
   document.querySelectorAll('a[href^="#"]').forEach(link => {
-    link.addEventListener("click", () => { if (location.hash === link.hash) reveal(); });
+    link.addEventListener("click", e => { if (!e.defaultPrevented && location.hash === link.hash) reveal(); });
   });
   reveal();
   // Matching remains live even when the work server or its archived data is unavailable.
@@ -3237,7 +3284,7 @@ function functionBrowser(opts) {
   search.placeholder = opts.placeholder || "Filter by function name or content\u2026";
   search.autocomplete = "off";
   controls.appendChild(search);
-  const chips = div("fb-chips");
+  const chips = div("fb-chips b5-filter-group b5-filter-group--paint b5-filter-group--compact");
   controls.appendChild(chips);
   const tools = div("fb-tools");
   const sortSel = document.createElement("select");
@@ -3511,16 +3558,7 @@ const pcChart = createHistoryChart({
 const matchChart = createHistoryChart({
   prefix: "matchHistory", storageKey: "bp.match.history." + target,
   defaults: ["exact_bytes", "exact", "compiled"],
-  series: [
-    { group: "Code bytes", key: "exact_bytes", label: "exact bytes", color: "#6fcf57", of: "bytes", bytes: true },
-    { group: "Code bytes", key: "bytes", label: "tracked bytes", color: "#b294df", bytes: true },
-    { group: "Code bytes", key: "matched_bytes", label: "whole executable", color: "#3ec9b0", of: "image_bytes", bytes: true },
-    { group: "Functions", key: "exact", label: "exact functions", color: "#edbd54", of: "functions" },
-    { group: "Functions", key: "compiled", label: "compiled", color: "#57a8e0", of: "functions" },
-    { group: "Functions", key: "nonmatching", label: "non-matching", color: "#d7742a", of: "functions" },
-    { group: "Functions", key: "missing", label: "missing", color: "#e72530", of: "functions" },
-    { group: "Functions", key: "functions", label: "tracked functions", color: "#d9cfc0" },
-  ],
+  series: matchingSeries("all"),
   inspector: el("matchInspector"), output: el("bytematchHistory"),
 });
 
@@ -3868,7 +3906,7 @@ function bmState() {
       if (localStorage.getItem(BM_SCOPE_KEY) === "game") savedScope = "game";
     } catch (_) { /* default to code bytes, whole XEX */ }
     state.bytematch = {
-      summary: null, loadedAt: 0, wired: false, unit: savedUnit, scope: savedScope, status: "", area: "", tu: "", q: "",
+      summary: null, history: null, loadedAt: 0, wired: false, unit: savedUnit, scope: savedScope, status: "", area: "", tu: "", q: "",
       offset: 0, limit: pageRows(25), total: 0, items: [], listSeq: 0,
       map: null, mapMode: "x360tus", mapSnapshot: null, mapLoadedAt: 0, mapInFlight: false,
       // the X360 map's Map/Tree switch; the tree keeps the search it was given when a
@@ -3948,11 +3986,17 @@ function wireBytematch() {
     try { localStorage.setItem(BM_UNIT_KEY, bm.unit); } catch (_) { /* default to code bytes */ }
     if (bm.summary) renderBytematch(bm.summary);
   });
-  el("bytematchScope")?.addEventListener("click", () => {
-    bm.scope = bm.scope === "game" ? "all" : "game";
-    try { localStorage.setItem(BM_SCOPE_KEY, bm.scope); } catch (_) { /* default to whole XEX */ }
-    if (bm.summary) renderBytematch(bm.summary);
-  });
+  for (const toggle of [el("bytematchScope"), el("matchHistoryScope")]) {
+    toggle.addEventListener("click", event => {
+      // The labels select a scope directly. The lever and keyboard toggle it.
+      const label = event.target.closest("[data-state]");
+      if (label && (label.dataset.state === "on") === (bm.scope === "game")) return;
+      bm.scope = bm.scope === "game" ? "all" : "game";
+      try { localStorage.setItem(BM_SCOPE_KEY, bm.scope); } catch (_) { /* tab only */ }
+      renderBytematch(bm.summary);
+      renderMatchHistory();
+    });
+  }
   initX360Map();
 }
 
@@ -3969,7 +4013,7 @@ function bmFilter(opts = {}) {
   if (search) search.value = bm.q;
   loadBytematchList();
   loadX360Map();
-  if (opts.scroll !== false) el("bytematchExplorer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (opts.scroll !== false) el("bytematchExplorer")?.scrollIntoView({ block: "start" });
 }
 
 function renderBytematch(s) {
@@ -3977,19 +4021,23 @@ function renderBytematch(s) {
   const whole = (s.totals || {}).all || {};
   const game = (s.totals || {}).game || {};
   const unitEl = el("bytematchUnit");
-  const scopeEl = el("bytematchScope");
   const byBytes = bmState().unit !== "functions";
   const ourOnly = bmState().scope === "game";
   if (unitEl) createFilterGroup(unitEl).select(byBytes ? "bytes" : "functions", { emit: false });
-  if (scopeEl) scopeEl.setAttribute("aria-checked", String(ourOnly));
+  for (const toggle of [el("bytematchScope"), el("matchHistoryScope")]) {
+    toggle.setAttribute("aria-checked", String(ourOnly));
+  }
+  text("matchHistoryIntro", ourOnly
+    ? "Only exact source matches count. SDK libraries and unnamed functions are excluded."
+    : "Matches include identical SDK code. The total includes unnamed functions.");
   const states = ourOnly ? BM_STATES.filter((st) => st.key !== "sdk" && st.key !== "unnamed") : BM_STATES;
   const pctKey = byBytes ? (ourOnly ? "exact_bytes" : "image_bytes") : (ourOnly ? "exact_functions" : "matched_functions");
   text("bytematchUnitLabel", ourOnly
     ? (byBytes ? "our code matches" : "our functions match")
     : (byBytes ? "code bytes match" : "functions match"));
   text("bytematchHint", ourOnly
-    ? "Our code excludes SDK libraries and unnamed functions. Select a state to list its functions."
-    : "The whole executable includes every catalogued function. Select a state to inspect its functions.");
+    ? "Excludes SDK libraries and unnamed functions. Select a state to see its functions."
+    : "Includes identical SDK code and all catalogued functions. Select a state to see its functions.");
   // The ring counts every ARTIST byte or function by state (or our own source alone); its
   // centre is the share that byte-matches: the matching states lead from 12 o'clock.
   setDonut("bytematch", states.map((st) => {
@@ -4125,7 +4173,15 @@ async function loadMatchHistory() {
     // Older servers only supply the recent runs in the summary.
     points = summary.history || [];
   }
-  if (summary === bm.summary) matchChart.update(matchingPoints(points));
+  if (summary !== bm.summary) return;
+  bm.history = matchingPoints(points);
+  renderMatchHistory();
+}
+
+function renderMatchHistory() {
+  const bm = bmState();
+  const points = bm.history ?? matchingPoints(bm.summary.history || []);
+  matchChart.update(points, matchingSeries(bm.scope));
 }
 
 function renderBytematchRecent(recent) {
@@ -4138,10 +4194,9 @@ function renderBytematchRecent(recent) {
   }
   for (const r of recent.slice(0, 7)) {
     const li = document.createElement("li");
-    li.appendChild(span("top-n", fmtCompact(r.size)));
     const body = div("");
     body.appendChild(div("evidence-file-path", r.name || r.artist));
-    body.appendChild(div("evidence-file-meta", `${targetName} ${r.artist} · ${r.size} bytes · ${relTime(r.at)}`));
+    body.appendChild(div("evidence-file-meta", `${targetName} ${r.artist} · ${fmtInt(r.size)} bytes · ${relTime(r.at)}`));
     li.appendChild(body);
     li.title = `first exact ${fmtTime(r.at)} at ${matchRef()} ${String(r.commit || "").slice(0, 10)}${r.source ? ` · ${r.source}` : ""}`;
     li.tabIndex = 0;
@@ -4202,8 +4257,16 @@ function renderBytematchChips() {
   }
   for (const [key, label] of [["area", "area"], ["tu", "unit"]]) {
     if (!bm[key]) continue;
-    host.appendChild(evidenceChip(`${label}: ${bm[key]} ✕`, null, true, null,
-      () => bmFilter({ status: bm.status, q: bm.q, area: key === "area" ? "" : bm.area, tu: key === "tu" ? "" : bm.tu, scroll: false })));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "bm-clear-filter";
+    remove.setAttribute("aria-label", `Remove ${label} filter for ${bm[key]}`);
+    remove.appendChild(span("", bm[key]));
+    remove.addEventListener("click", () => {
+      bmFilter({ status: bm.status, q: bm.q, area: key === "area" ? "" : bm.area, tu: key === "tu" ? "" : bm.tu, scroll: false });
+      el("bytematchSearch").focus({ preventScroll: true });
+    });
+    host.appendChild(remove);
   }
 }
 

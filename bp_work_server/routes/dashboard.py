@@ -4,6 +4,7 @@ import asyncio
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 
+from bp_work_server import bytematch
 from bp_work_server.decomp import DecompRepo
 from bp_work_server.history import pc_progress_points
 from bp_work_server.dependencies import get_store
@@ -83,17 +84,21 @@ def match_store(target: str = ACTIVE, store: WorkStore = Depends(get_store)) -> 
 
 
 @router.get("/api/bytematch/history")
-def match_history(store: WorkStore = Depends(match_store)) -> dict:
-    from bp_work_server import bytematch
-
+def match_history(target: str = ACTIVE, store: WorkStore = Depends(match_store)) -> dict:
     with store.connect() as con:
-        return {"points": bytematch.history(con, limit=-1)}
+        points = bytematch.history(con, limit=-1)
+    if target == ACTIVE:
+        bytematch.restore_artist_history(points)
+    return {"points": points}
 
 
 # ---- the byte-match layer: the native x360 tree against ARTIST, function by function ----
 @router.get("/api/bytematch/summary")
-async def bytematch_summary(store: WorkStore = Depends(match_store)) -> dict:
-    return await asyncio.to_thread(store.bytematch_summary)
+async def bytematch_summary(target: str = ACTIVE, store: WorkStore = Depends(match_store)) -> dict:
+    summary = await asyncio.to_thread(store.bytematch_summary)
+    if target == ACTIVE:
+        bytematch.restore_artist_history(summary["history"])
+    return summary
 
 
 @router.get("/api/bytematch/functions", response_model=SearchResponse)

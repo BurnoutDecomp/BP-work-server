@@ -521,8 +521,14 @@ until they have measurements. Target names are the keys in `bp_work_server.proje
 
 - `GET /api/bytematch/history` returns `points` in import order over the full history.
   Source coverage uses `exact_bytes / bytes` or `exact / functions`. New runs also
-  record `matched_bytes` and `image_bytes` for the whole executable. Older runs without
-  those fields remain valid for the source series.
+  record `matched_bytes` and `image_bytes` for the whole executable. For the first 1,811 ARTIST runs,
+  `bp_work_server/artist-history.json` groups the SDK and unnamed byte totals from
+  archived workflow `progress/bytematch.json` reports by inventory. Each lookup requires
+  the exact report timestamp, game byte and function counts, and SDK and unnamed
+  function counts. The endpoint adds these sizes to the source totals on read.
+  An unmatched report has a gap for unknown byte measurements. Whole-executable
+  function coverage is `(exact + sdk) / (functions + sdk + unnamed)` and the
+  source-only equivalent is `exact / functions`.
 - `GET /api/bytematch/summary` -- `available`, `meta` (x360 head, verified commit, `behind`,
   toolchain), `totals` (`game`, `sdk`, `unnamed`, `objects`), `status_counts` (functions and bytes
   per verdict), `percent` (`exact_functions`, `exact_bytes`, `fuzzy_bytes`, `image_bytes`),

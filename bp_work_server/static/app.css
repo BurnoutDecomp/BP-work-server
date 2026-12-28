@@ -49,37 +49,9 @@ html {
   padding-bottom: 64px;
 }
 
-/* Sections sit on the page, ruled off from each other like Paradise Online's connect
-   section. The first follows the stat strip, which brings its own rule. */
 .wp-section {
   position: relative;
-  margin-top: 64px;
-  padding-top: 44px;
-  border-top: 1px solid var(--line);
   font-size: 14px;
-}
-
-/* the stat strip's red accent, at the start of every section's rule */
-.wp-section::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: 0;
-  width: 160px;
-  height: 3px;
-  background: var(--b5-color-accent);
-  transform: skew(-40deg);
-}
-
-/* The first section follows the ticker's band, which brings its own rules. */
-.wp-sections > .wp-section:first-child {
-  margin-top: 56px;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.wp-sections > .wp-section:first-child::before {
-  display: none;
 }
 
 /* Boards follow one another, and the section's introduction, with room to breathe. */
@@ -1022,7 +994,7 @@ main a:not([class]):hover,
 
 .event-row {
   display: grid;
-  grid-template-columns: 88px 110px 120px minmax(160px, 1.15fr) minmax(180px, 1.35fr);
+  grid-template-columns: 104px 96px 110px minmax(160px, 1.15fr) minmax(180px, 1.35fr);
   gap: 1px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -1373,67 +1345,6 @@ main a:not([class]):hover,
   margin-bottom: 12px;
 }
 
-.bm-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  color: var(--faint);
-  font: italic 13px/1 var(--font-display);
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-}
-
-.bm-switch__label {
-  transition: color 180ms ease;
-}
-
-.bm-switch[aria-checked="false"] .bm-switch__label[data-state="off"],
-.bm-switch[aria-checked="true"] .bm-switch__label[data-state="on"] {
-  color: var(--text);
-}
-
-.bm-switch__track {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  width: 44px;
-  height: 22px;
-  padding: 2px;
-  border-radius: 999px;
-  border: 1px solid #4a3a36;
-  background: #161211;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
-  transition: background-color 200ms ease, border-color 200ms ease;
-}
-
-.bm-switch[aria-checked="true"] .bm-switch__track {
-  background: rgba(181, 39, 46, 0.34);
-  border-color: var(--red-bright);
-}
-
-.bm-switch__thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
-}
-
-.bm-switch[aria-checked="true"] .bm-switch__thumb {
-  transform: translateX(22px);
-  background: #f0e8dd;
-}
-
-.bm-switch:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 4px;
-}
-
 /* top-aligned: the ring follows its introduction rather than floating mid-row */
 .bm-ring-row {
   display: grid;
@@ -1549,8 +1460,9 @@ main a:not([class]):hover,
 .vp-hint {
   display: block;
   margin-top: 10px;
-  color: var(--faint);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .vp-side {
@@ -1574,48 +1486,41 @@ main a:not([class]):hover,
 
 .bm-area-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 4px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
+  gap: 2px 28px;
 }
-
 .bm-area-row {
   display: grid;
-  grid-template-columns: minmax(0, 15em) minmax(60px, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 5px 8px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-2);
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-content: end;
+  align-items: baseline;
+  gap: 7px 10px;
+  padding: 8px 4px;
+  border: 0;
   color: var(--text);
-  font: inherit;
+  background: none;
   text-align: left;
   cursor: pointer;
 }
-
-.bm-area-row:hover {
-  background: var(--surface-hover);
-}
-
 .bm-area-name {
-  overflow: hidden;
-  font: 12px var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: 12px/1.45 var(--font-mono);
+  overflow-wrap: anywhere;
 }
-
+.bm-area-row:is(:hover, :focus-visible) { color: var(--gold); background: var(--surface-hover); }
 .bm-area-nums {
-  color: var(--muted);
-  font-size: 11px;
+  font: 12px/1.45 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--b5-color-soft);
   white-space: nowrap;
 }
-
 .bm-bar {
+  grid-area: 2 / 1 / 3 / -1;
   position: relative;
-  height: 8px;
+  height: 5px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background: #ffffff14;
 }
-
+.bm-area-list > .muted-text { grid-column: 1 / -1; margin-top: 8px; }
 .bm-bar-fuzzy,
 .bm-bar-exact {
   position: absolute;
@@ -1881,19 +1786,30 @@ main a:not([class]):hover,
   text-decoration: underline dotted;
 }
 
-.bm-row .evidence-file-meta a:hover {
-  color: var(--text);
+/* The address, byte count and time belong together below the function. */
+.evidence-top.bm-recent { gap: 0; }
+.evidence-top.bm-recent li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 11px 6px;
 }
-
-.bm-recent li {
-  grid-template-columns: auto minmax(0, 1fr);
+.bm-recent li::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid var(--muted);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+  margin-right: 4px;
 }
-
+.bm-recent li:is(:hover, :focus-visible) .evidence-file-path { color: var(--gold); }
 .bm-recent .evidence-file-path {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- Console gaps and the shared list browsers ---------- */
@@ -1947,7 +1863,7 @@ main a:not([class]):hover,
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: 18px;
-  /* the side list sets the row height; the file list fills it and scrolls inside */
+  /* The ranked files and their largest gaps share a bounded reading area. */
   align-items: stretch;
 }
 
@@ -1959,7 +1875,7 @@ main a:not([class]):hover,
 
 .evidence-list {
   display: grid;
-  gap: 6px;
+  gap: 0;
   align-content: start;
   /* height 0 + flex-basis 0: the list adds nothing to the row's height, so the side
      list sets it and the file list grows to match, never below 420 px */
@@ -1970,8 +1886,18 @@ main a:not([class]):hover,
   overflow: auto;
 }
 
-.evidence-side {
-  align-self: start;
+.evidence-side { min-width: 0; }
+@container wp-sections (min-width: 1087px) {
+  .evidence-side {
+    display: flex;
+    flex-direction: column;
+    max-height: clamp(540px, 68vh, 760px);
+  }
+  .evidence-side .evidence-top {
+    overflow: auto;
+    scrollbar-width: thin;
+    padding-right: 8px;
+  }
 }
 
 /* A narrow column stacks the two. This block must follow the base rules above: an
@@ -1989,13 +1915,12 @@ main a:not([class]):hover,
   }
 }
 
-/* each file is a card, as each lobby is on Paradise Online */
+/* A single list, with the verdict and count badges aligned at the right. */
 .evidence-file {
-  border: 1px solid var(--b5-color-edge);
-  border-left: 3px solid var(--b5-color-accent);
-  background: linear-gradient(115deg, var(--b5-color-raised), #161414);
+  border-top: 1px solid var(--line-soft);
+  background: transparent;
 }
-
+.evidence-file:last-child { border-bottom: 1px solid var(--line-soft); }
 .evidence-file-head {
   display: flex;
   flex-wrap: wrap;
@@ -2013,19 +1938,29 @@ main a:not([class]):hover,
 .evidence-file-head:hover {
   background: var(--surface-hover);
 }
+@container wp-sections (min-width: 1087px) {
+  #evidenceList .evidence-file-left { flex-basis: 100%; }
+  #evidenceList .evidence-file-nums { margin-left: 0; justify-content: flex-start; }
+}
 
 .evidence-file-path {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 12.5px;
-  word-break: break-all;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .evidence-file-meta {
-  margin-top: 3px;
-  color: var(--faint);
-  font-size: 11.5px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
+.bm-row .evidence-file-head { cursor: auto; }
+.bm-row .evidence-file-head:hover { background: #ffffff04; }
+.bm-row .evidence-file-meta a:hover { color: var(--gold); }
 
 .evidence-file-nums {
   display: flex;
@@ -2178,15 +2113,19 @@ main a:not([class]):hover,
 }
 
 .audit-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 4px 16px;
+}
+.audit-summary .b5-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  gap: 0 10px;
 }
-
-.audit-summary .b5-summary {
-  min-width: 96px;
-}
+.audit-summary .b5-summary span { margin-top: 0; }
 
 /* ---------- Evolution ---------- */
 .evo-controls {
@@ -2219,7 +2158,7 @@ main a:not([class]):hover,
 
 .evo-group-name {
   margin-right: 2px;
-  color: var(--faint);
+  color: var(--muted);
   font: 10px/1.6 var(--font-mono);
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -2244,7 +2183,7 @@ main a:not([class]):hover,
 }
 
 .evo-chip:disabled {
-  opacity: 0.4;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
@@ -2270,9 +2209,9 @@ main a:not([class]):hover,
 }
 
 .evo-axis {
-  fill: var(--faint);
+  fill: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2393,12 +2332,14 @@ main a:not([class]):hover,
 }
 
 .drawer-heading {
+  flex: 1;
   min-width: 0;
 }
 
 .drawer-titlebar h2 {
   min-width: 0;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .wp-drawer .b5-back,
@@ -2577,6 +2518,7 @@ main a:not([class]):hover,
 /* the function browser inside the drawer: filter, sort, rows collapsed until clicked */
 .fb-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -3209,7 +3151,6 @@ html::-webkit-scrollbar-corner,
   .gh-tree > .file-tree {
     max-height: 420px;
   }
-  .bm-ring-row,
   .bm-side {
     grid-template-columns: 1fr;
   }
@@ -3244,9 +3185,6 @@ html::-webkit-scrollbar-corner,
   }
   .bm-area-list {
     grid-template-columns: 1fr;
-  }
-  .bm-area-row {
-    grid-template-columns: minmax(0, 1fr) 70px auto;
   }
   .evo-controls {
     justify-content: flex-start;

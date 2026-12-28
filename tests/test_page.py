@@ -231,8 +231,12 @@ def test_byte_matching_is_written_in():
     assert "25.9% fuzzy credit inside compiled, not matching" in page
     assert "all 3,710 native sources compile</span> · <span" in page
     assert "every record proven at x360 dd72274, 1h ago" in page
-    assert "CgsSound::&lt;Prepare&gt;" in page
-    assert "exact source functions · 2 recent runs" in page
+    recent = page.split('id="bytematchRecent"', 1)[1].split('</ol>', 1)[0]
+    assert "CgsSound::&lt;Prepare&gt;" in recent
+    assert "8268D7B8 · 20 bytes" in recent
+    assert 'class="top-n"' not in recent
+    assert "No whole-executable byte measurements yet." in page
+    assert 'id="matchHistoryScope" type="button" role="switch" aria-checked="false"' in page
     # areas, folded to 8 on a phone, and the state filters with their counts
     assert '<div id="bytematchAreas" class="bm-area-list" data-fold="8">' in page
     assert '<span class="bm-area-nums">686 / 2,383 · 9.8%</span>' in page
@@ -542,7 +546,10 @@ def test_reconstruction_is_the_headline_and_pc_is_archived():
     assert page.count("27.65% of catalogued code bytes matched.") == 3
     assert 'id="phase-1" class="phase active" open' in page
     assert page.count('<details id="phase-') == 6
-    assert "Frankenstein" in page and "Diligent Engine is a candidate" in page
+    assert page.count('class="route-stop"') == 6
+    assert page.count('class="phase-emblem"') == 6
+    assert 'id="paradise-recombined"' in page
+    assert "Paradise Recombined" in page and "Diligent Engine is a candidate" in page
     ids = template_ids(page)
     for part in ("tuRing", "fnRing", "exeRing", "downloadSlot", "gaps", "evolution", "progress"):
         assert ids["legacy"].open_end < ids[part].start < ids["legacy"].close_start
@@ -622,3 +629,12 @@ def test_build_completion_uses_exact_counts(size, matched, expected):
                "totals": {"all": {"bytes": size, "matched_bytes": matched}}}
     icon = BuildProgress.from_summary(summary).icon("internal")
     assert f'aria-label="{expected}"' in icon
+
+
+def test_history_starts_with_whole_executable_values():
+    summary = {**BYTEMATCH, "history": [
+        {"imported_at": "2026-11-20T12:00:00Z", "matched_bytes": 100, "image_bytes": 400},
+        {"imported_at": "2026-11-21T12:00:00Z", "matched_bytes": 200, "image_bytes": 400},
+    ]}
+    page = fill_page(template(), {"bytematch": summary}, NOW)
+    assert "25.00% → 50.00% matched bytes · 2 recent runs" in page

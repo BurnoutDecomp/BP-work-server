@@ -18,7 +18,7 @@
     <title>BurnoutDecomp — Burnout Paradise Decompilation</title>
     <meta
       name="description"
-      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
 
     <!-- Social preview (Open Graph — Discord, Facebook, etc.) -->
@@ -27,7 +27,7 @@
     <meta property="og:title" content="BurnoutDecomp — Burnout Paradise Decompilation" />
     <meta
       property="og:description"
-      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
     <meta property="og:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
     <meta property="og:image:alt" content="Paradise City seal" />
@@ -37,7 +37,7 @@
     <meta name="twitter:title" content="BurnoutDecomp — Burnout Paradise Decompilation" />
     <meta
       name="twitter:description"
-      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
+      content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
     <meta name="twitter:image" content="/static/b5-ui/assets/seal-paradise-city.png" />
 
@@ -51,10 +51,11 @@
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
     <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=75" />
+    <link rel="stylesheet" href="/static/app.css?v=78" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=7" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=5" />
+    <link rel="stylesheet" href="/static/phone.css?v=9" media="(max-width: 680px)" />
+    <link rel="stylesheet" href="/static/project.css?v=12" />
+    <link rel="stylesheet" href="/static/controls.css?v=5" />
   </head>
   <body class="b5-page">
     <a class="b5-skip-link" href="#bytematch">Skip to byte matching</a>
@@ -120,7 +121,7 @@
               <span class="b5-hero__line">Paradise City</span>
               <span class="b5-title-mark b5-hero__mark">Rebuilt.</span>
             </h1>
-            <p id="projectIntro">Reconstructing Burnout Paradise, byte by byte.<br /> From the original development builds to Frankenstein Beta.</p>
+            <p id="projectIntro">Reconstructing Burnout Paradise, byte by byte.<br /> From the original development builds to Paradise Recombined.</p>
             <div class="hero-links">
               <a class="b5-button b5-button--paint" id="exploreAction" href="#bytematch"><span class="b5-button__arrow" aria-hidden="true">↘</span> Explore matches</a>
               <a class="road-link" href="#roadmap">View roadmap <span aria-hidden="true">↓</span></a>
@@ -187,14 +188,14 @@
                     <button class="b5-filter" type="button" data-b5-value="bytes" aria-pressed="true">Code bytes</button>
                     <button class="b5-filter" type="button" data-b5-value="functions" aria-pressed="false">Functions</button>
                   </div>
-                  <button class="bm-switch" id="bytematchScope" type="button" role="switch" aria-checked="false" aria-label="Toggle between Whole executable and Our code">
+                  <button class="bm-switch" id="bytematchScope" type="button" role="switch" aria-checked="false" aria-label="Our code only" aria-controls="bytematchRing matchHistoryChart">
                     <span class="bm-switch__label" data-state="off">Whole executable</span>
                     <span class="bm-switch__track" aria-hidden="true"><span class="bm-switch__thumb"></span></span>
                     <span class="bm-switch__label" data-state="on">Our code</span>
                   </button>
                 </div>
                 <div class="metric-total" id="bytematchCount">&middot;</div>
-                <p class="vp-intro" id="matchIntro">We compile the Xbox 360 source with the original XDK and compare each function with Artist Breaker. Only exact code and identical library functions count toward the whole executable.</p>
+                <p class="vp-intro" id="matchIntro">We compile each function with the original Xbox 360 XDK and compare its bytes with Artist Breaker.</p>
               </div>
               <div class="bm-ring-row">
                 <div class="b5-ring wp-ring big" id="bytematchRing">
@@ -206,7 +207,7 @@
                 </div>
                 <div class="vp-legend">
                   <div class="legend" id="bytematchLegend"></div>
-                  <small class="vp-hint" id="bytematchHint">The whole executable includes every catalogued function. Select a state to inspect its functions.</small>
+                  <small class="vp-hint" id="bytematchHint">Includes identical SDK code and all catalogued functions. Select a state to see its functions.</small>
                 </div>
               </div>
               <div class="bm-facts bm-recap" id="bytematchFacts" role="group" aria-label="Source similarity"></div>
@@ -231,10 +232,17 @@
               <nav aria-label="Select build for matching history" id="historyBuildOptions"></nav>
             </details>
           </div>
-          <p id="noMeasurement" class="vp-intro" hidden>No measurements have been published for this build yet. <a href="/">View Artist Breaker · Xbox 360 →</a></p>
+          <p id="noMeasurement" hidden>No measurements have been published for this build yet. <a href="/">View Artist Breaker · Xbox 360 →</a></p>
           <div id="matchPanel">
-            <div class="history-span" id="matchHistoryCount"></div>
-            <p class="history-intro">Compare exact source bytes and functions across runs. Compiled functions include bodies that still differ. Source totals exclude libraries and unnamed functions.</p>
+            <div class="history-scope">
+              <div class="history-span" id="matchHistoryCount"></div>
+              <button class="bm-switch" id="matchHistoryScope" type="button" role="switch" aria-checked="false" aria-label="Our code only" aria-controls="bytematchRing matchHistoryChart">
+                <span class="bm-switch__label" data-state="off">Whole executable</span>
+                <span class="bm-switch__track" aria-hidden="true"><span class="bm-switch__thumb"></span></span>
+                <span class="bm-switch__label" data-state="on">Our code</span>
+              </button>
+            </div>
+            <p class="history-intro" id="matchHistoryIntro">Matches include identical SDK code. The total includes unnamed functions.</p>
             <section class="b5-panel b5-panel--board evo-board" aria-label="Byte matching chart">
               <div class="b5-panel__header">
                 <span class="b5-board__label"><span class="b5-dot"></span>Chart</span>
@@ -357,7 +365,7 @@
           <section class="b5-panel b5-panel--board bm-areas" aria-label="By area">
             <div class="b5-panel__header">
               <span class="b5-board__label"><span class="b5-dot"></span>By area</span>
-              <small class="muted-text">Exact code (solid) and fuzzy match (light) of each area, largest first. Click an area to list its functions.</small>
+              <small class="muted-text">Counts show exact functions. Percentages show exact bytes. Light green adds partial matches.</small>
             </div>
             <div class="b5-panel__body"><div id="bytematchAreas" class="bm-area-list"></div></div>
           </section>
@@ -396,13 +404,24 @@
             <div class="b5-eyebrow">BurnoutDecomp / Six phases</div>
             <h2 class="b5-heading" id="roadmap-title">Roadmap<span class="b5-accent">.</span></h2>
           </div>
-          <button class="road-link" type="button" id="expandPhases" hidden>Expand all</button>
+          <button class="road-link" type="button" id="expandPhases" aria-controls="phases" hidden>Expand all</button>
         </div>
-        <div class="phases" id="phases"></div>
-        <aside class="beta" id="frankenstein" aria-labelledby="beta-title">
-          <div class="b5-eyebrow">Phase 06 / The ultimate goal</div>
-          <h2 id="beta-title">Frankenstein <em>Beta</em></h2>
-          <p>Bring together the mechanics, features and systems of Paradise’s development builds in one definitive beta, running on the modernized native PC engine.</p>
+        <div class="road-layout">
+          <nav class="route-map" aria-label="Roadmap phase selection">
+            <div class="route-plan"><!-- route stops --></div>
+            <span class="route-label" aria-hidden="true">Select phase</span>
+            <svg class="compass" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="17" stroke="currentColor" fill="none"/>
+              <path d="M22 0v9m0 26v9M0 22h9m26 0h9" stroke="currentColor"/>
+              <path d="m29 7-1 18-13 12 1-18z" fill="#ffcc58"/><path d="m15 37 1-18 12 6z" fill="#fff4dd"/>
+            </svg>
+          </nav>
+          <div class="phases" id="phases"></div>
+        </div>
+        <aside class="beta" id="paradise-recombined" aria-labelledby="beta-title">
+          <div class="b5-eyebrow">Phase 06 / The final build</div>
+          <h2 id="beta-title">Paradise <em>Recombined</em></h2>
+          <p>One playable PC build combining driving mechanics, events and systems from across the Burnout Paradise prototypes.</p>
           <a class="road-link" href="#phase-6">Explore phase 06 ↑</a>
         </aside>
       </section>
@@ -413,9 +432,11 @@
             <div class="b5-eyebrow">Reconstruction / Source commits</div>
             <h2 class="b5-heading" id="activity-title">Activity<span class="b5-accent">.</span></h2>
           </div>
-          <span id="ghRate" class="gh-rate"></span>
+          <div class="activity-links">
+            <a id="recentLink" href="#bytematchRecent">Recent matches ↑</a>
+            <a href="#match-history">Matching history ↑</a>
+          </div>
         </div>
-        <div class="activity-links"><a id="recentLink" href="#bytematchRecent">Recent matches ↑</a><a href="#match-history">Matching history ↑</a></div>
         <div id="repository" class="wp-body gh-panel" aria-label="GitHub repository">
           <div class="gh-head">
             <h3 class="gh-title">
@@ -428,6 +449,7 @@
               <a id="repoLink" href="#" target="_blank" rel="noopener">repository</a>
               <span class="branch-tag" id="repoBranch">x360</span>
             </h3>
+            <span id="ghRate" class="gh-rate"></span>
           </div>
           <p id="repoDesc" class="gh-desc">Loading repository…</p>
 
@@ -459,20 +481,20 @@
             <h2 class="b5-heading" id="archive-title">Legacy PC port<span class="b5-accent">.</span></h2>
           </div>
         </div>
-        <p class="archive-note">Development of this experimental port has ended. It remains a reference for the temporary x64 port in Phase 1. The definitive PC port in Phase 3 will use the reconstructed architecture of The Ultimate Box.</p>
+        <p class="archive-note">This discontinued port serves as a reference for the temporary x64 port in Phase 1. The definitive port will use the architecture of The Ultimate Box.</p>
         <noscript><a href="/?archive=true#archive">Load PC archive records</a></noscript>
         <details id="legacy">
           <summary>PC archive <small>Downloads, progress and historical records</small></summary>
-          <div class="archive-links">
-            <a href="#progress">PC map ↓</a>
-            <a href="#gaps">Audits ↓</a>
-            <a href="#evolution">PC history ↓</a>
-            <a href="#work">Work server records ↓</a>
-          </div>
           <div class="wp-build">
             <div>
-              <div class="b5-eyebrow">Archived PC build</div>
+              <h3 class="b5-heading">Archived progress<span class="b5-accent">.</span></h3>
               <span id="subtitle" class="b5-hint">Reading archived progress…</span>
+              <div class="archive-links">
+                <a href="#progress">PC map ↓</a>
+                <a href="#gaps">Audits ↓</a>
+                <a href="#evolution">PC history ↓</a>
+                <a href="#work">Work server records ↓</a>
+              </div>
             </div>
             <div id="downloadSlot" class="wp-download" hidden></div>
           </div>
@@ -529,7 +551,7 @@
           <section class="wp-section" id="progress" aria-labelledby="progress-title">
             <div class="b5-section-header" data-b5-index="PC">
               <div>
-                <div class="b5-eyebrow">THE WORK LEDGER / EVERY UNIT, EVERY FUNCTION</div>
+                <div class="b5-eyebrow">Archive / Translation units and functions</div>
                 <h2 class="b5-heading" id="progress-title">PC progress map<span class="b5-accent">.</span></h2>
               </div>
               <div class="explorer-view-tools">
@@ -629,7 +651,7 @@
           <section class="wp-section" id="gaps" aria-labelledby="gaps-title">
             <div class="b5-section-header" data-b5-index="PC">
               <div>
-                <div class="b5-eyebrow">CONSOLE AUDITS / LEADS, NOT VERDICTS</div>
+                <div class="b5-eyebrow">Archive / Console audits</div>
                 <h2 class="b5-heading" id="gaps-title">Console gaps<span class="b5-accent">.</span></h2>
               </div>
               <span class="b5-ribbon b5-ribbon--gold" id="evidenceMeta">&middot;</span>
@@ -669,7 +691,7 @@
           <section class="wp-section" id="evolution" aria-labelledby="evolution-title">
             <div class="b5-section-header" data-b5-index="PC">
               <div>
-                <div class="b5-eyebrow">ARCHIVE / PC PORT HISTORY</div>
+                <div class="b5-eyebrow">Archive / Recorded progress</div>
                 <h2 class="b5-heading" id="evolution-title">PC history<span class="b5-accent">.</span></h2>
               </div>
             </div>
@@ -873,6 +895,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=6" defer></script>
     <script src="/static/x360-tree.js?v=2" defer></script>
-    <script type="module" src="/static/app.js?v=71"></script>
+    <script type="module" src="/static/app.js?v=77"></script>
   </body>
 </html>

@@ -6,13 +6,49 @@ const DAY = 86400000;
 const number = value => value.toLocaleString("en-US");
 const day = time => new Date(time).toISOString().slice(0, 10);
 
+// A missing historical bucket is unknown, not zero. Keep a gap in that
+// series instead of borrowing the current build's inventory.
+function sum(a, b) {
+  return a == null || b == null ? null : a + b;
+}
+
 export function matchingPoints(runs) {
   return runs.map(run => {
     const ts = run.imported_at || run.generated_at;
-    const compiled = run.exact != null && run.nonmatching != null ? run.exact + run.nonmatching : null;
+    const compiled = sum(run.exact, run.nonmatching);
     const missing = run.missing ?? (compiled != null && run.functions != null ? run.functions - compiled : null);
-    return { ...run, ts, compiled, missing };
+    return {
+      ...run, ts, compiled, missing,
+      image_functions: sum(run.functions, sum(run.sdk, run.unnamed)),
+      matched_functions: sum(run.exact, run.sdk),
+      compiled_with_sdk: sum(compiled, run.sdk),
+    };
   });
+}
+
+// Keys identify the same toggle across both scopes. Fields and denominators
+// change together, so counts, shares, hover values and ranges stay in sync.
+export function matchingSeries(scope) {
+  const whole = scope === "all";
+  const bytes = whole ? "image_bytes" : "bytes";
+  const functions = whole ? "image_functions" : "functions";
+  const series = [
+    { group: "Code bytes", key: "exact_bytes", color: "#6fcf57", of: bytes, bytes: true,
+      field: whole ? "matched_bytes" : "exact_bytes", label: whole ? "matched bytes" : "exact bytes" },
+    { group: "Code bytes", key: "bytes", field: bytes, label: "tracked bytes", color: "#b294df", bytes: true },
+    { group: "Functions", key: "exact", color: "#edbd54", of: functions,
+      field: whole ? "matched_functions" : "exact", label: whole ? "matched functions" : "exact functions" },
+    { group: "Functions", key: "compiled", color: "#57a8e0", of: functions,
+      field: whole ? "compiled_with_sdk" : "compiled", label: whole ? "compiled + SDK" : "compiled" },
+    { group: "Functions", key: "nonmatching", label: "non-matching", color: "#d7742a", of: functions },
+    { group: "Functions", key: "missing", label: "missing", color: "#e72530", of: functions },
+  ];
+  if (whole) series.push(
+    { group: "Functions", key: "sdk", label: "SDK library", color: "#3ec9b0", of: functions },
+    { group: "Functions", key: "unnamed", label: "unnamed", color: "#c087b8", of: functions },
+  );
+  series.push({ group: "Functions", key: "functions", field: functions, label: "tracked functions", color: "#d9cfc0" });
+  return series;
 }
 
 export function historyWindow(points, days) {
@@ -48,10 +84,11 @@ function nice(max) {
   return ([1, 2, 2.5, 5, 10].find(m => m * power >= max) ?? 10) * power;
 }
 
-function value(point, sr, shares) {
-  if (point[sr.key] == null) return null;
-  if (!shares) return point[sr.key];
-  return point[sr.of] > 0 ? 100 * point[sr.key] / point[sr.of] : null;
+export function seriesValue(point, sr, shares) {
+  const value = point[sr.field ?? sr.key];
+  if (value == null) return null;
+  if (!shares) return value;
+  return point[sr.of] > 0 ? 100 * value / point[sr.of] : null;
 }
 
 function nearest(xs, x) {
@@ -104,6 +141,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
 
   function draw() {
     const points = historyWindow(all, days);
+    const selected = inspector?.dataset.stamp;
     picker.querySelectorAll("button").forEach(button => {
       const sr = available.find(item => item.key === button.dataset.key);
       button.disabled = shares && !sr.of;
@@ -123,7 +161,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
     legend.replaceChildren();
     if (inspector) {
       inspector.hidden = true;
-      inspector.oninput = null;
+      inspector.oninput = inspector.onfocus = inspector.onblur = null;
       output.textContent = "";
     }
     if (!last || !visible.length) {
@@ -131,7 +169,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
         ? "No measurements have been published." : "Select a series to plot."));
       return;
     }
-    drawLines({ host, legend, points, series: visible, shares, inspector, output });
+    drawLines({ host, legend, points, series: visible, shares, inspector, output, selected });
   }
 
   let width = 0;
@@ -142,12 +180,12 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
     }
   }).observe(host);
   return {
-    update(data) {
+    update(data, definitions = series) {
       all = data.flatMap(p => {
         const time = Date.parse(p.ts);
         return Number.isFinite(time) ? [{ ...p, time, date: day(time) }] : [];
       });
-      available = series.filter(sr => all.some(p => p[sr.key] != null));
+      available = definitions.filter(sr => all.some(p => p[sr.field ?? sr.key] != null));
       if (!available.some(sr => on.has(sr.key) && (!shares || sr.of))) on = new Set(defaults);
       picker.replaceChildren();
       const groups = new Map();
@@ -170,9 +208,9 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
   };
 }
 
-function drawLines({ host, legend, points, series, shares, inspector, output }) {
+function drawLines({ host, legend, points, series, shares, inspector, output, selected }) {
   const W = Math.max(220, host.clientWidth), H = W < 600 ? 210 : 280;
-  const cols = series.map(sr => points.map(p => value(p, sr, shares)));
+  const cols = series.map(sr => points.map(p => seriesValue(p, sr, shares)));
   const bytes = !shares && series.some(sr => sr.bytes);
   const dual = bytes && series.some(sr => !sr.bytes);
   const left = W < 600 ? 44 : 58, right = W - (dual ? 52 : 12), top = 14, bottom = H - 28;
@@ -275,6 +313,7 @@ function drawLines({ host, legend, points, series, shares, inspector, output }) 
     });
     if (inspector) {
       inspector.value = String(index);
+      inspector.dataset.stamp = index === points.length - 1 ? "" : point.ts;
       inspector.setAttribute("aria-valuetext", [stamp + hash, ...labels].join(", "));
       output.textContent = stamp + hash;
     }
@@ -300,6 +339,7 @@ function drawLines({ host, legend, points, series, shares, inspector, output }) 
     inspector.max = String(points.length - 1);
     inspector.oninput = inspector.onfocus = () => show(Number(inspector.value));
     inspector.onblur = hide;
-    show(points.length - 1, false);
+    const previousIndex = selected ? points.findIndex(p => p.ts === selected) : -1;
+    show(previousIndex < 0 ? points.length - 1 : previousIndex, false);
   }
 }

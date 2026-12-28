@@ -15,7 +15,7 @@ PHASES = (
     "Definitive PC Port & Engine Modernization",
     "DLCs & Post-Release Features",
     "Historical Preservation",
-    "The Ultimate Goal: Frankenstein Beta",
+    "Paradise Recombined",
 )
 
 
@@ -70,9 +70,9 @@ MILESTONES = (
      "Backport DLC support to the definitive PC port.",
      "Integrate later engine improvements where appropriate."),
     ("2006-11", "2007-02-22", "2007-08-31", "Document engine and gameplay evolution across builds."),
-    ("Develop the definitive Frankenstein beta build.",
-     "Combine selected features, mechanics and systems from the reconstructed development builds.",
-     "Use the modernized engine and native PC architecture."),
+    ("Select the driving mechanics, events and systems to bring back from each prototype.",
+     "Combine them in a single playable edition of Burnout Paradise.",
+     "Run the combined build on the modernized native PC engine."),
 )
 
 
@@ -145,11 +145,26 @@ def build_options(selected: str, progress: dict[str, BuildProgress], *, history:
     return "".join(items)
 
 
+# Positions are in the 440 × 620 viewBox of phase-route.svg.
+STOPS = ((100, 121), (337, 146), (224, 282), (85, 400), (329, 434), (145, 555))
+EMBLEMS = ("engine", "platforms", "pc", "expansion", "history", "finish")
+
+
+def route_stops() -> str:
+    pins = []
+    for number, (title, (x, y)) in enumerate(zip(PHASES, STOPS, strict=True), 1):
+        pins.append(
+            f'<a class="route-stop" href="#phase-{number}" style="--x:{x / 440:.3%};--y:{y / 620:.3%}" '
+            f'aria-label="Phase {number:02} · {escape(title)}" title="{escape(title)}">{number:02}</a>'
+        )
+    return "".join(pins)
+
+
 def roadmap(selected: str, progress: dict[str, BuildProgress]) -> str:
     phases = []
     for number, (title, items) in enumerate(zip(PHASES, MILESTONES, strict=True), 1):
         active = number == BUILDS[ACTIVE].phase
-        status = "Active" if active else "Ultimate goal" if number == 6 else "Planned"
+        status = "Active" if active else "Final build" if number == 6 else "Planned"
         opened = " open" if active or number == BUILDS[selected].phase else ""
         rows = []
         for item in items:
@@ -170,8 +185,10 @@ def roadmap(selected: str, progress: dict[str, BuildProgress]) -> str:
                         'the fidelity of the original engine and the technical quality of a modern remaster.</li>')
         phases.append(
             f'<details id="phase-{number}" class="phase{" active" if active else ""}"{opened}>'
-            f'<summary><span class="checkpoint">{number:02}</span>'
-            f'<span>{escape(title)}</span><small>{status}</small></summary>'
+            f'<summary><svg class="phase-emblem" aria-hidden="true">'
+            f'<use href="/static/motorsport.svg#{EMBLEMS[number - 1]}"></use></svg>'
+            f'<span class="phase-caption"><small>Phase {number:02} <b>{status}</b></small>'
+            f'{escape(title)}</span></summary>'
             f'<ul>{"".join(rows)}</ul></details>'
         )
     return "".join(phases)

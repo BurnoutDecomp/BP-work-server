@@ -11,12 +11,15 @@ references, dossiers, or other decompilation evidence.
 
 Artist Breaker on Xbox 360 is the default target at `/`. The headline, license and link
 preview use matching code bytes across the catalogued executable. Only exact functions
-and verified library code contribute. The matching history chart shows the exact share
-of reconstructed game code. The six phases and ten target profiles live in
+and verified library code contribute. The matching history chart and ring share a scope switch.
+Whole executable includes SDK matches and counts unnamed functions in the total.
+Our code excludes both categories. The six phases and ten target profiles live in
 `bp_work_server/project.py`. The build switcher next to
 [matching history](http://127.0.0.1:8766/#match-history) follows the selected build.
 Its chart supports both percentages and counts, with separate count axes for bytes
-and functions. Older runs without library totals only contribute to the source series.
+and functions. The original workflow reports supply the missing SDK
+and unnamed byte totals for the first 1,811 Artist runs. Unavailable measurements
+stay blank in the affected series.
 
 The deprecated PC dashboard and work-server records live under `/#archive` and load
 on demand. The matching page does not subscribe to work events. PC history ends on

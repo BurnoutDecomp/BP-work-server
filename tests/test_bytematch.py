@@ -307,3 +307,25 @@ def test_planned_build_pages_do_not_borrow_artist_progress(tmp_path):
         assert "Planned · No published measurements" in page.text
         assert 'id="bytematchCard" aria-label="Byte matching" hidden' in page.text
         assert 'id="phase-' + str(build.phase) + '"' in page.text
+
+
+def test_history_supplies_archived_artist_totals_only_for_verified_reports(tmp_path):
+    store = _store(tmp_path)
+    stats = {"bytes": 8854888, "functions": 24408, "sdk": 3289, "unnamed": 2387, "exact_bytes": 141360}
+    date = "2026-11-19T20:54:54Z"
+    rows = [
+        ("verified", date, stats),
+        ("other-time", "2026-11-19T20:54:55Z", stats),
+        ("other-inventory", date, {**stats, "sdk": 3288}),
+        ("already-measured", date, {**stats, "image_bytes": 12345678, "matched_bytes": 1234567}),
+    ]
+    with store.connect() as con:
+        con.executemany("INSERT INTO bytematch_run(revision, generated_at, imported_at, stats_json) VALUES(?,?,?,?)",
+                        [(name, stamp, date, json.dumps(values)) for name, stamp, values in rows])
+    client = TestClient(create_app(store))
+    first, other, mismatch, new = client.get("/api/bytematch/history").json()["points"]
+    assert (first["image_bytes"], first["matched_bytes"]) == (10596772, 1359052)
+    assert "image_bytes" not in other and "matched_bytes" not in mismatch
+    assert (new["image_bytes"], new["matched_bytes"]) == (12345678, 1234567)
+    with store.connect() as con:
+        assert json.loads(con.execute("SELECT stats_json FROM bytematch_run WHERE revision='verified'").fetchone()[0]) == stats

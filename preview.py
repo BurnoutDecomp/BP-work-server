@@ -13,6 +13,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from bp_work_server.bytematch import restore_artist_history
 from bp_work_server.github import GitHubClient
 from bp_work_server.history import pc_progress_points
 from bp_work_server.project import ACTIVE, BUILDS, BuildProgress
@@ -108,14 +109,9 @@ async def pc_history():
 async def history(target: str = ACTIVE):
     if target != ACTIVE:
         raise HTTPException(404)
-    # The published long-term series includes all runs. The public summary caps these at 365.
-    points = (await public("/api/history")).json()["points"]
-    return {"points": [
-        {"imported_at": p["ts"], "commit": p.get("bm_commit"), "bytes": p.get("bm_bytes"),
-         "exact_bytes": p.get("bm_exact_bytes"), "functions": p.get("bm_functions"),
-         "exact": p.get("bm_exact"), "nonmatching": p.get("bm_nonmatching")}
-        for p in points if "bytematch" in p["sources"]
-    ]}
+    points = (await public("/api/bytematch/history")).json()["points"]
+    restore_artist_history(points)
+    return {"points": points}
 
 
 @app.api_route("/{path:path}", methods=["HEAD", "GET"])
@@ -130,6 +126,10 @@ async def read_only(request: Request, path: str):
     if not PUBLIC.fullmatch("/" + path):
         raise HTTPException(404)
     result = await public("/" + path + ("?" + request.url.query if request.url.query else ""))
+    if path == "api/bytematch/summary" and result.is_success:
+        summary = result.json()
+        restore_artist_history(summary["history"])
+        return summary
     return Response(result.content, status_code=result.status_code, media_type="application/json")
 
 

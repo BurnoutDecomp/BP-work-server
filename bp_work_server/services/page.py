@@ -40,16 +40,17 @@ from functools import lru_cache
 from html.parser import HTMLParser
 from typing import Any, Iterator
 
+from bp_work_server.bytematch import restore_artist_history
 from bp_work_server.github import REPO_REF
 from bp_work_server.history import pc_progress_points
-from bp_work_server.project import ACTIVE, BUILDS, PHASES, BuildProgress, build_options, roadmap, target_store
+from bp_work_server.project import ACTIVE, BUILDS, PHASES, BuildProgress, build_options, roadmap, route_stops, target_store
 from bp_work_server.services.dashboard import dashboard_state_for_page
 
 log = logging.getLogger(__name__)
 
 # index.html's description for link previews. The page sent says the same with the
 # headline figures in it.
-STATIC_DESCRIPTION = "Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Frankenstein Beta."
+STATIC_DESCRIPTION = "Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
 
 # Rows on the first page of each list: a phone's page (app.js pageRows). A wider window's
 # script makes it 25 or 50.
@@ -827,18 +828,14 @@ def render_bytematch(edits: Edits, summary: dict[str, Any], now: datetime, label
 
 
 def render_bytematch_history(edits: Edits, history: list[dict]) -> None:
-    """The published source series. JS loads the complete series on demand."""
-    points = [p for p in history if p.get("bytes") and p.get("exact_bytes") is not None]
-    unit = "bytes"
+    """The initial scope is the whole executable until browser preferences load."""
+    points = [p for p in history if p.get("image_bytes") and p.get("matched_bytes") is not None]
     if not points:
-        points = [p for p in history if p.get("functions") and p.get("exact") is not None]
-        unit = "functions"
-    if not points:
-        edits.text("bytematchHistory", "No source history published yet.")
+        edits.text("bytematchHistory", "No whole-executable byte measurements yet.")
         return
-    field = "exact_bytes" if unit == "bytes" else "exact"
-    initial, latest = (fixed(100 * num(p[field]) / num(p[unit]), 2) for p in (points[0], points[-1]))
-    edits.text("bytematchHistory", f"{initial}% → {latest}% exact source {unit} · {len(points)} recent runs")
+    initial, latest = (fixed(100 * num(p["matched_bytes"]) / num(p["image_bytes"]), 2)
+                       for p in (points[0], points[-1]))
+    edits.text("bytematchHistory", f"{initial}% → {latest}% matched bytes · {len(points)} recent runs")
     start, end = (parse_time(p.get("imported_at") or p.get("generated_at")) for p in (points[0], points[-1]))
     if start and end:
         edits.text("matchHistoryCount", f"Recent reports · {start.date()} → {end.date()}")
@@ -998,10 +995,10 @@ def render_bytematch_recent(edits: Edits, recent: list[dict], now: datetime, lab
     for match in recent[:7]:
         title = (f"first exact {fmt_time(match.get('at'))} at {branch} {str(match.get('commit') or '')[:10]}"
                  + (f" · {match['source']}" if match.get("source") else ""))
-        meta = (f"{label} {js_string(match.get('artist'))} · {js_string(match.get('size'))} bytes · "
+        meta = (f"{label} {js_string(match.get('artist'))} · {fmt_int(match.get('size'))} bytes · "
                 f"{rel_time(match.get('at'), now)}")
         items.append(
-            f'<li title="{esc(title)}"><span class="top-n">{fmt_compact(match.get("size"))}</span><div>'
+            f'<li title="{esc(title)}"><div>'
             f'<div class="evidence-file-path">{esc(match.get("name") or match.get("artist"))}</div>'
             f'<div class="evidence-file-meta">{esc(meta)}</div></div></li>'
         )
@@ -1617,7 +1614,7 @@ def describe(key: str, summary: dict | None) -> str:
     build = BUILDS[key]
     if summary and summary.get("available"):
         matched = num((summary.get("percent") or {}).get("image_bytes"))
-        return f"BurnoutDecomp — {build.label}. {fixed(matched, 2)}% of catalogued code bytes matched. Follow the roadmap to Frankenstein Beta."
+        return f"BurnoutDecomp — {build.label}. {fixed(matched, 2)}% of catalogued code bytes matched. Follow the roadmap to Paradise Recombined."
     return STATIC_DESCRIPTION if key == ACTIVE else f"BurnoutDecomp — {build.label}. {build.objective}"
 
 
@@ -1635,6 +1632,7 @@ def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
     key = data.get("target", ACTIVE)
     source = source.replace("BurnoutDecomp — Burnout Paradise Decompilation", "BurnoutDecomp — " + esc(BUILDS[key].label))
     targets = {**data.get("targets", {}), key: BuildProgress.from_summary(data.get("bytematch"))}
+    source = source.replace("<!-- route stops -->", route_stops())
     source = source.replace('<div class="phases" id="phases">', '<div class="phases" id="phases">' + roadmap(key, targets))
     edits = Edits(source)
     state, summary, github = data.get("state"), data.get("bytematch"), data.get("github")
@@ -1650,6 +1648,8 @@ def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
     label = "ARTIST" if key == ACTIVE else BUILDS[key].name
     branch = ((summary or {}).get("meta") or {}).get("branch") or ("x360" if key == ACTIVE else key)
     if measured:
+        if key == ACTIVE:
+            restore_artist_history(summary.get("history", []))
         render_bytematch(edits, summary, now, label, branch)
     if summary is not None and data.get("bytematch_functions") is not None:
         render_bytematch_list(edits, data["bytematch_functions"], measured, repo, now, label, branch)
