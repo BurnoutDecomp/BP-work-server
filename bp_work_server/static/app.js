@@ -2,7 +2,7 @@
 // are the shared b5-decomp-webui components in /static/b5-ui (webui.json names the build);
 // this module fetches the data and renders the domain views.
 import { closeDialog, createFilterGroup, createPager, createSelect, enhance, openDialog, setProgress } from "./b5-ui/b5-ui.js";
-import { createHistoryChart, matchingPoints, matchingSeries } from "./history-chart.js?v=2";
+import { createHistoryChart, matchingPoints, matchingSeries } from "./history-chart.js?v=3";
 import { renderDownloadDesign } from "./b5-ui/download-designs.js";
 
 // The download control's design: any of the b5-ui download designs, which all read the same

@@ -206,6 +206,16 @@ summary::-webkit-details-marker { display: none; }
   font: 11px/1.5 var(--font-mono);
 }
 .history-inspector input { flex: 1; min-width: 0; accent-color: var(--gold); }
+#matchHistoryEarlier {
+  display: block;
+  width: fit-content;
+  padding-block: 3px;
+  color: var(--gold);
+  font: 11px/1.5 var(--font-mono);
+  text-decoration: none;
+}
+#matchHistoryEarlier span { white-space: nowrap; }
+#matchHistoryEarlier:hover { text-decoration: underline; }
 .evo-tip { max-width: 100%; }
 .evo-axis-key { width: 100%; color: var(--gold); }
 .evo-chip:focus-visible { outline: 2px solid var(--gold); }
@@ -658,6 +668,7 @@ summary::-webkit-details-marker { display: none; }
   .history-intro { font-size: 13px; }
   .history-inspector { flex-direction: column; gap: 6px; }
   .history-inspector input { width: 100%; flex: none; }
+  #matchHistoryEarlier { font-size: 10px; }
   .archive-links { margin-top: 8px; gap: 0 16px; }
   .archive-links a { font-size: 15px; }
   .beta { padding: 28px 6% 106px; }

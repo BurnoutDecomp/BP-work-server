@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="/static/app.css?v=78" />
     <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
     <link rel="stylesheet" href="/static/phone.css?v=9" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=12" />
+    <link rel="stylesheet" href="/static/project.css?v=14" />
     <link rel="stylesheet" href="/static/controls.css?v=5" />
   </head>
   <body class="b5-page">
@@ -262,6 +262,7 @@
               <div class="b5-panel__body">
                 <div class="evo-picker" id="matchHistoryPicker"></div>
                 <div class="evo-chart" id="matchHistoryChart"></div>
+                <a id="matchHistoryEarlier" href="#evolution" hidden>← Deprecated PC reconstruction <span>(Jun–Nov 2026)</span></a>
                 <div class="evo-legend" id="matchHistoryLegend"></div>
                 <div class="history-inspector">
                   <input type="range" min="0" max="0" id="matchInspector" aria-label="Inspect published run" hidden />
@@ -492,7 +493,7 @@
               <div class="archive-links">
                 <a href="#progress">PC map ↓</a>
                 <a href="#gaps">Audits ↓</a>
-                <a href="#evolution">PC history ↓</a>
+                <a href="#evolution">Deprecated PC reconstruction ↓</a>
                 <a href="#work">Work server records ↓</a>
               </div>
             </div>
@@ -691,8 +692,8 @@
           <section class="wp-section" id="evolution" aria-labelledby="evolution-title">
             <div class="b5-section-header" data-b5-index="PC">
               <div>
-                <div class="b5-eyebrow">Archive / Recorded progress</div>
-                <h2 class="b5-heading" id="evolution-title">PC history<span class="b5-accent">.</span></h2>
+                <div class="b5-eyebrow">Archive / Progress history</div>
+                <h2 class="b5-heading" id="evolution-title">Deprecated PC reconstruction<span class="b5-accent">.</span></h2>
               </div>
             </div>
             <div class="wp-body evolution-panel" id="evolutionCard" aria-label="Evolution">
@@ -895,6 +896,6 @@
     <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
     <script src="/static/progress-map.js?v=6" defer></script>
     <script src="/static/x360-tree.js?v=2" defer></script>
-    <script type="module" src="/static/app.js?v=77"></script>
+    <script type="module" src="/static/app.js?v=78"></script>
   </body>
 </html>

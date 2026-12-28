@@ -105,6 +105,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
   const get = part => document.getElementById(prefix + part);
   const host = get("Chart"), legend = get("Legend"), picker = get("Picker");
   const range = get("Range"), mode = get("Mode");
+  const earlier = get("Earlier");
   let days = 0, shares = true, on = new Set(defaults), all = [], available = [];
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -157,6 +158,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
         (inspector ? " · " + number(points.length) + (points.length === 1 ? " run" : " runs") : "")
       : "No history yet";
     const visible = available.filter(sr => on.has(sr.key) && (!shares || sr.of));
+    if (earlier) earlier.hidden = !first || first !== all[0] || !visible.length;
     host.replaceChildren();
     legend.replaceChildren();
     if (inspector) {
@@ -169,7 +171,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
         ? "No measurements have been published." : "Select a series to plot."));
       return;
     }
-    drawLines({ host, legend, points, series: visible, shares, inspector, output, selected });
+    drawLines({ host, legend, points, series: visible, shares, inspector, output, selected, earlier });
   }
 
   let width = 0;
@@ -208,7 +210,7 @@ export function createHistoryChart({ prefix, storageKey, series, defaults, inspe
   };
 }
 
-function drawLines({ host, legend, points, series, shares, inspector, output, selected }) {
+function drawLines({ host, legend, points, series, shares, inspector, output, selected, earlier }) {
   const W = Math.max(220, host.clientWidth), H = W < 600 ? 210 : 280;
   const cols = series.map(sr => points.map(p => seriesValue(p, sr, shares)));
   const bytes = !shares && series.some(sr => sr.bytes);
@@ -256,6 +258,12 @@ function drawLines({ host, legend, points, series, shares, inspector, output, se
   }
   axis(left, H - 8, first.date, "start");
   if (last.date !== first.date) axis(right, H - 8, last.date, "end");
+  if (earlier && !earlier.hidden) {
+    earlier.style.marginLeft = left + "px";
+    svgNode(svg, "line", { x1: left, x2: left, y1: top, y2: bottom,
+      stroke: "var(--gold)", "stroke-dasharray": "2 4", opacity: .48 });
+    svgNode(svg, "circle", { cx: left, cy: bottom, r: 3, fill: "var(--gold)" });
+  }
 
   const lines = series.map((sr, i) => {
     const group = svgNode(svg, "g", { class: "evo-series" });
