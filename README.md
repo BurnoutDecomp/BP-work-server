@@ -308,12 +308,17 @@ The dashboard shares its look with Paradise Online (`b5-decomp-server`): both pa
 are built from the [b5-decomp-webui](https://github.com/Adriwin06/b5-decomp-webui)
 library. `bp_work_server/static/b5-ui/` is a git submodule on that library's `dist`
 branch, which holds only its built files; `webui.json` there names the version and
-commit. It supplies the fonts (self-hosted, no font CDN), the
-palette, the game artwork, the page chrome (header, hero, stat strip, section
-headings, footer) and the shared controls: brush tabs and dropdowns, ribbons,
-pagers, the detail drawer and the download chooser. `static/app.css` only arranges
-them and draws this dashboard's data (rings, maps, lists, charts); `static/app.js`
-is an ES module that imports the library.
+commit. The library owns the styles, game artwork, branding and presentation
+components. This application supplies data, server rendering, routing, page
+composition and application state.
+
+The page explicitly enables the library's reconstruction dashboard preset.
+Its stylesheet is scoped to `html.b5-ui.b5-dashboard`. The library also supplies
+`dashboard-fragments.json`, which the server uses for the license, status symbols
+and circuit, plus the interactive controls, timeline and map scripts. Work on
+these in `b5-decomp-webui/src/dashboard/` and preview the library's
+`gallery/dashboard.html`. Keep the library checkout under `static/b5-ui` a clean
+distribution. Paradise Online has its own pin and uses only the core.
 
 To take a new library release, then commit the new submodule pointer:
 
@@ -323,7 +328,7 @@ git submodule update --remote bp_work_server/static/b5-ui
 
 The deploy workflow checks the submodule out after each pull, and the server asks
 browsers to revalidate those files. Use the library's classes for new shared controls
-rather than styling them again in `app.css`; see its component reference.
+and extend the library for new presentation needs. See its component reference.
 
 ## Production
 

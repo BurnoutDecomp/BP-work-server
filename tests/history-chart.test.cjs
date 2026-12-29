@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const history = import("../bp_work_server/static/history-chart.js");
+const history = import("../bp_work_server/static/b5-ui/history-chart.js");
 
 test("ranges count inclusive UTC days from the last measurement, not today", async () => {
   const { historyWindow } = await history;

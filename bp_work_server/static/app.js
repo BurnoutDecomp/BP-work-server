@@ -2,7 +2,10 @@
 // are the shared b5-decomp-webui components in /static/b5-ui (webui.json names the build);
 // this module fetches the data and renders the domain views.
 import { closeDialog, createFilterGroup, createPager, createSelect, enhance, openDialog, setProgress } from "./b5-ui/b5-ui.js";
-import { createHistoryChart, matchingPoints, matchingSeries } from "./history-chart.js?v=3";
+import {
+  createHistoryChart, matchingPoints, matchingSeries, createLicense, renderTicker as paintTicker,
+  createRoadmap, initTargetChoosers, foldList, foldExplanations,
+} from "./b5-ui/dashboard.js";
 import { renderDownloadDesign } from "./b5-ui/download-designs.js";
 
 // The download control's design: any of the b5-ui download designs, which all read the same
@@ -14,7 +17,7 @@ import { renderDownloadDesign } from "./b5-ui/download-designs.js";
 // a test holds to this one): a new design needs its markup there too.
 const DOWNLOAD_DESIGN = "sign-game";
 
-// The phone layout (phone.css, windows up to 680 px): lists come 10 rows to a page rather
+// The phone layout (dashboard.css, windows up to 680 px): lists come 10 rows to a page rather
 // than scrolling in boxes inside the page, and long explanations fold to their first lines.
 const PHONE = window.matchMedia("(max-width: 680px)");
 const pageRows = (wide, phone = 10) => (PHONE.matches ? phone : wide);
@@ -2634,7 +2637,6 @@ function renderHeadlines(s) {
   score("function", "meterFuncs", s.percent.matched_functions, fmtInt(all.matched) + " / " + fmtInt(all.functions) + " functions");
   score("compile", "meterBuild", 100 * objects.compiled / objects.sources,
     fmtInt(objects.compiled) + " / " + fmtInt(objects.sources) + " native sources");
-  text("licenseChipValue", label);
   text("step-" + target, label + " matched");
   const status = all.bytes > 0 && all.matched_bytes === all.bytes ? "Complete" : "Active";
   for (const icon of document.querySelectorAll(".build-icon[data-build]")) {
@@ -2658,171 +2660,41 @@ function renderHeadlines(s) {
       " · " + commit.slice(0, 10) + " · " + relTime(stamp));
     el("targetVerification").title = fmtTime(stamp);
   }
-  renderLicense(all.matched_bytes, all.bytes, commit);
+  renderLicense(all.matched_bytes, all.bytes, commit, label);
   renderTicker(s.recent || []);
 }
 
-// The license chip arrives in the header once the rings have gone under it, and leaves
-// when they come back, taking the open card with it. The card opens under the chip.
-function initLicenseChip() {
-  const chip = el("licenseChip");
-  const card = el("licenseCard");
-  const summary = el("headlines");
-  if (!chip || !card || !summary) return;
-  const header = document.querySelector(".b5-site-header");
-  // A scroll check, not an IntersectionObserver: on a phone the rings start below the
-  // fold, and a jump past them (a link to a section) never crosses an observer's edge.
-  let frame = 0;
-  const update = () => {
-    frame = 0;
-    const past = summary.getBoundingClientRect().bottom < (header ? header.offsetHeight : 106);
-    if (past === chip.hasAttribute("data-b5-shown")) return;
-    chip.toggleAttribute("data-b5-shown", past);
-    if (!past && card.matches(":popover-open")) card.hidePopover();
-  };
-  const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(update);
-  };
-  window.addEventListener("scroll", schedule, { passive: true });
-  const place = () => {
-    const box = chip.getBoundingClientRect();
-    const top = header ? header.getBoundingClientRect().bottom : box.bottom + 12;
-    card.style.setProperty("--license-top", `${Math.round(top + 4)}px`);
-    card.style.setProperty("--license-left", `${Math.round(box.left)}px`);
-  };
-  card.addEventListener("beforetoggle", (event) => {
-    if (event.newState !== "open") return;
-    // a click as the chip fades out (the rings coming back) does not open it
-    if (!chip.hasAttribute("data-b5-shown")) event.preventDefault();
-    else place();
-  });
-  card.addEventListener("toggle", (event) => chip.setAttribute("aria-expanded", String(event.newState === "open")));
-  window.addEventListener("resize", () => {
-    schedule();
-    if (card.matches(":popover-open")) place();
-  });
-  update();
-}
-
-function renderLicense(complete, bytes, sourceCommit) {
+function renderLicense(complete, bytes, sourceCommit, value) {
   const pct = bytes ? (complete / bytes) * 100 : 0;
   const rank = [...LICENSE_RANKS].reverse().find((r) => pct >= r.min) || LICENSE_RANKS[0];
   const next = LICENSE_RANKS.find((r) => r.min > pct);
-  for (const id of ["licenseCard", "licenseChip"]) el(id).dataset.rank = rank.badge;
-  text("licenseRank", rank.name);
-  text("licenseChipRank", rank.name);
-  text("licenseChipClass", rank.badge);
-  el("licenseUpgrade").hidden = !next || !bytes;
+  const fields = {
+    badge: rank.badge, title: rank.name, value,
+    number: sourceCommit ? `No. ${String(sourceCommit).slice(0, 10)}` : "No. —",
+    next: bytes ? "Every catalogued code byte matches." : "Awaiting a published measurement.",
+  };
   if (next && bytes) {
     const gap = (next.min * bytes - 100 * complete) / bytes;
-    text("licenseGap", gap < 0.01 ? "<0.01%" : gap.toFixed(2) + "%");
     const needed = Math.max(0, Math.ceil(next.min * bytes / 100) - complete);
-    text("licenseNext", `${next.name} at ${next.min}%`);
-    text("licenseRemaining", `${fmtInt(needed)} ${needed === 1 ? "byte" : "bytes"} to go`);
-  } else {
-    text("licenseGap", "");
-    text("licenseNext", bytes ? "Every catalogued code byte matches." : "Awaiting a published measurement.");
-    text("licenseRemaining", "");
+    fields.gap = gap < 0.01 ? "<0.01%" : gap.toFixed(2) + "%";
+    fields.next = `${next.name} at ${next.min}%`;
+    fields.remaining = `${fmtInt(needed)} ${needed === 1 ? "byte" : "bytes"} to go`;
   }
-  text("licenseNumber", sourceCommit ? `No. ${String(sourceCommit).slice(0, 10)}` : "No. —");
+  license.update(fields);
 }
 
-// Crash FM: the newest events, twice over (the copy hidden from assistive technology)
-// so the crawl loops without a seam. It runs at about four letters a second, whatever
-// the items' length and the LED size. The library's enhance() wires its pause toggle.
 function renderTicker(events) {
-  const track = el("tickerTrack");
-  if (!track) return;
-  const latest = events.slice(0, 14);
-  clearNode(track);
-  if (!latest.length) {
-    track.appendChild(tickerItem("Quiet", "No recent matches"));
-    track.style.animation = "none";
-    return;
-  }
-  track.style.removeProperty("animation");
-  for (const copy of [false, true]) {
-    for (const event of latest) {
-      const item = tickerItem("Matched", (event.name || event.artist) + " · " + relTime(event.at));
-      if (copy) item.setAttribute("aria-hidden", "true");
-      track.appendChild(item);
-    }
-  }
-  const pace = () => {
-    // a letter is six LEDs wide; the copy makes the track twice the loop
-    const pitch = parseFloat(getComputedStyle(track).getPropertyValue("--b5-ticker-pitch")) || 3;
-    const loop = track.offsetWidth / 2;
-    if (loop) track.style.setProperty("--b5-ticker-duration", `${Math.max(12, Math.round(loop / (pitch * 6 * 4)))}s`);
-  };
-  if (document.fonts) document.fonts.ready.then(pace);
-  else pace();
-}
-
-function tickerItem(title, rest) {
-  const item = document.createElement("li");
-  item.className = "b5-ticker__item";
-  const strong = document.createElement("strong");
-  strong.textContent = title;
-  item.append(strong, document.createTextNode(` ${rest}`));
-  return item;
-}
-
-// On a phone a long explanation shows its first two lines (phone.css: .wp-clamp) and the
-// More button after it opens the rest. The button shows only while lines are hidden, so a
-// short text, or any text on a wide screen, has none.
-function foldExplanations() {
-  const notes = document.querySelectorAll(".vp-intro, .vp-hint, .evidence-intro, .evidence-side-note, .map-explanation");
-  for (const note of notes) {
-    note.classList.add("wp-clamp");
-    const more = document.createElement("button");
-    more.type = "button";
-    more.className = "wp-more";
-    more.hidden = true;
-    more.setAttribute("aria-expanded", "false");
-    more.textContent = "More";
-    note.after(more);
-    const check = () => {
-      if (!note.classList.contains("is-open")) more.hidden = note.scrollHeight <= note.clientHeight + 1;
-    };
-    more.addEventListener("click", () => {
-      const open = note.classList.toggle("is-open");
-      more.setAttribute("aria-expanded", String(open));
-      more.textContent = open ? "Less" : "More";
-      check();
-    });
-    new ResizeObserver(check).observe(note);
-    new MutationObserver(check).observe(note, { childList: true, characterData: true, subtree: true });
-  }
-}
-
-// On a phone a long list shows its first rows (phone.css: [data-fold]) and the button after
-// it opens the rest. Call it after each render: it counts the rows again.
-function foldList(list, rows, count, noun) {
-  if (!list) return;
-  list.dataset.fold = String(rows);
-  let more = list.nextElementSibling;
-  if (!more || !more.classList.contains("wp-more")) {
-    more = document.createElement("button");
-    more.type = "button";
-    more.className = "wp-more";
-    list.after(more);
-    more.addEventListener("click", () => {
-      list.classList.toggle("is-open");
-      foldList(list, rows, Number(more.dataset.count), noun);
-    });
-  }
-  const open = list.classList.contains("is-open");
-  more.dataset.count = String(count);
-  more.hidden = count <= rows;
-  more.setAttribute("aria-expanded", String(open));
-  more.textContent = open ? `First ${rows} ${noun}` : `All ${fmtInt(count)} ${noun}`;
+  const items = events.slice(0, 14).map(event => ({
+    title: "Matched", detail: (event.name || event.artist) + " · " + relTime(event.at),
+  }));
+  paintTicker(el("tickerTrack"), items, { title: "Quiet", detail: "No recent matches" });
 }
 
 // Crossing the phone width changes how many rows a page of each list holds. On a phone the
-// work lists take turns in one place, picked by their tabs (phone.css reads the grid's
+// work lists take turns in one place, picked by their tabs (dashboard.css reads the grid's
 // data-work-tab); "See the next queue" picks the queue.
 function initPhoneLayout() {
-  foldExplanations();
+  foldExplanations(document.querySelectorAll(".vp-intro, .vp-hint, .evidence-intro, .evidence-side-note, .map-explanation"));
   const grid = el("workGrid");
   el("workTabs")?.addEventListener("b5:filterchange", (event) => {
     if (grid) grid.dataset.workTab = event.detail.value;
@@ -2856,206 +2728,9 @@ function initPhoneLayout() {
 enhance(document.body);
 initPhoneLayout();
 
-// Place one checkpoint for each actual milestone. Distances are measured along
-// the SVG, so a curve, a new task or the landscape layout needs no pin offsets.
-function initRoadmap() {
-  const phases = [...document.querySelectorAll(".phase")];
-  const map = document.querySelector(".route-map");
-  const plan = map.querySelector(".route-plan");
-  const course = map.querySelector(".route-course");
-  const highlight = course.querySelector(".route-highlight");
-  const arrows = course.querySelector(".route-arrows");
-  const hint = map.querySelector(".route-hint");
-  const expand = el("expandPhases");
-  const stacked = window.matchMedia("(max-width: 830px)");
-  const stops = [...plan.querySelectorAll(".route-stop")];
-  const checkpoints = new Map();
-  const back = document.createElement("button");
-  back.type = "button";
-  back.className = "route-return";
-  let selectedPhase, selectedRow, highlightedRow;
-  back.addEventListener("click", () => {
-    checkpoints.get(selectedRow).focus({ preventScroll: true });
-    map.scrollIntoView({ block: "center" });
-  });
-
-  // Browsing another checkpoint temporarily previews its leg. Leaving returns
-  // to the last explicit selection, even with several phases expanded.
-  function highlightStep(phase, row = null) {
-    hint.hidden = true;
-    highlight.setAttribute("href", "#" + phase.id.replace("phase-", "leg-"));
-    highlightedRow?.classList.remove("checkpoint-focus");
-    checkpoints.get(highlightedRow)?.classList.remove("chosen");
-    highlightedRow = row;
-    row?.classList.add("checkpoint-focus");
-    checkpoints.get(row)?.classList.add("chosen");
-  }
-
-  function clearPreview() {
-    highlightStep(selectedPhase, selectedRow);
-  }
-
-  function selectPhase(phase, row = null) {
-    selectedPhase = phase;
-    selectedRow = row;
-    back.remove();
-    if (row) {
-      back.textContent = "↑ Circuit · " + checkpoints.get(row).dataset.step;
-      row.appendChild(back);
-    }
-    for (const stop of stops) {
-      if (stop.hash === "#" + phase.id) stop.setAttribute("aria-current", "step");
-      else stop.removeAttribute("aria-current");
-    }
-    clearPreview();
-  }
-
-  function describe(pin, heading, label) {
-    hint.replaceChildren(span("route-hint-head", heading), document.createTextNode(label));
-    hint.hidden = false;
-    const rect = pin.getBoundingClientRect(), box = map.getBoundingClientRect();
-    const x = rect.left - box.left + rect.width / 2;
-    const y = rect.top - box.top - hint.offsetHeight - 6;
-    hint.style.left = Math.max(4, Math.min(box.width - hint.offsetWidth - 4, x - hint.offsetWidth / 2)) + "px";
-    hint.style.top = (y >= 0 ? y : rect.bottom - box.top + 6) + "px";
-  }
-
-  function bindPreview(node, show) {
-    node.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") show(); });
-    node.addEventListener("pointerleave", clearPreview);
-    node.addEventListener("focusin", event => { if (event.target.matches(":focus-visible")) show(); });
-    node.addEventListener("focusout", clearPreview);
-  }
-
-  function addCheckpoints(phase, stop, leg, number) {
-    const rows = [...phase.querySelectorAll("li[id]")];
-    const distance = leg.getTotalLength() / (rows.length + 1);
-    const pins = document.createDocumentFragment();
-    const title = "Phase " + String(number).padStart(2, "0");
-    rows.forEach((row, i) => {
-      const point = leg.getPointAtLength(distance * (i + 1));
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = "route-checkpoint";
-      pin.tabIndex = -1;
-      pin.style.setProperty("--x", point.x / course.viewBox.baseVal.width * 100 + "%");
-      pin.style.setProperty("--y", point.y / course.viewBox.baseVal.height * 100 + "%");
-      pin.setAttribute("aria-controls", row.id);
-      checkpoints.set(row, pin);
-      const heading = title + " · Checkpoint " + (i + 1) + " of " + rows.length;
-      pin.dataset.step = title + " · Step " + (i + 1) + "/" + rows.length;
-      const label = row.dataset.label || row.textContent;
-      pin.setAttribute("aria-label", heading + " · " + label);
-      const icon = row.querySelector(".build-icon");
-      if (icon) pin.dataset.state = icon.getAttribute("aria-label");
-      bindPreview(pin, () => {
-        highlightStep(phase, row);
-        const status = row.querySelector("strong")?.textContent;
-        describe(pin, heading, status ? label + " · " + status : label);
-      });
-      bindPreview(row, () => highlightStep(phase, row));
-      pin.addEventListener("click", () => {
-        phase.open = true;
-        selectPhase(phase, row);
-        (row.querySelector("a") || row).focus({ preventScroll: true });
-        if (phase.offsetHeight > window.innerHeight - 120) row.scrollIntoView({ block: "center" });
-        else phase.scrollIntoView({ block: stacked.matches ? "start" : "nearest" });
-      });
-      pins.appendChild(pin);
-    });
-    stop.after(pins);
-
-    // One directional chevron in a clear stretch between two small pins.
-    const d = distance * (Math.floor(rows.length / 2) + .5);
-    const p = leg.getPointAtLength(d), q = leg.getPointAtLength(d + 1);
-    const arrow = document.createElementNS(course.namespaceURI, "path");
-    arrow.setAttribute("d", "M-4 -5 2 0 -4 5");
-    arrow.setAttribute("transform", `translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI})`);
-    arrows.appendChild(arrow);
-    return rows.length;
-  }
-
-  function update() {
-    const allOpen = phases.every(p => p.open);
-    expand.textContent = allOpen ? "Collapse all" : "Expand all";
-    expand.setAttribute("aria-expanded", String(allOpen));
-  }
-  stops.forEach((stop, i) => {
-    const phase = el(stop.hash.slice(1));
-    const leg = el("leg-" + (i + 1));
-    const count = addCheckpoints(phase, stop, leg, i + 1);
-    const summary = phase.querySelector("summary");
-    const title = stop.title;
-    stop.removeAttribute("title");
-    bindPreview(stop, () => {
-      highlightStep(phase);
-      describe(stop, "Phase " + stop.textContent + " · " + count + " checkpoints", title);
-    });
-    bindPreview(summary, () => highlightStep(phase));
-    stop.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      phase.open = true;
-      selectPhase(phase);
-      summary.focus({ preventScroll: true });
-      phase.scrollIntoView({ block: stacked.matches ? "start" : "nearest" });
-    });
-    phase.addEventListener("toggle", () => {
-      if (!phase.open && phase === selectedPhase) selectPhase(phases.findLast(p => p.open) || phases[0]);
-      update();
-    });
-    summary.addEventListener("click", () => selectPhase(phase));
-  });
-
-  // Tab visits the six major signs; arrows traverse every intermediate stop.
-  const markers = [...plan.querySelectorAll("a, button")];
-  plan.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      clearPreview();
-      return;
-    }
-    const i = markers.indexOf(event.target);
-    if (i < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-    const next = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1,
-      Home: 0, End: markers.length - 1 }[event.key];
-    if (next == null) return;
-    event.preventDefault();
-    markers[(next + markers.length) % markers.length].focus();
-  });
-  window.addEventListener("resize", clearPreview);
-  expand.hidden = false;
-  expand.addEventListener("click", () => {
-    const open = !phases.every(p => p.open);
-    for (const phase of phases) phase.open = open;
-    update();
-  });
-  selectPhase(phases.findLast(p => p.open) || phases[0]);
-  update();
-  return selectPhase;
-}
-
 function initProject() {
-  for (const chooser of document.querySelectorAll(".target-chooser")) {
-    chooser.addEventListener("toggle", () => {
-      if (!chooser.open) return;
-      const rect = chooser.querySelector("summary").getBoundingClientRect();
-      const above = rect.top - document.querySelector(".b5-site-header").getBoundingClientRect().bottom;
-      const below = window.innerHeight - rect.bottom;
-      const menu = chooser.querySelector("nav");
-      chooser.classList.toggle("opens-up", above > below && below < menu.scrollHeight + 20);
-      menu.style.maxHeight = Math.max(120, Math.min(460, Math.max(above, below) - 16)) + "px";
-    });
-    document.addEventListener("click", e => {
-      if (!chooser.contains(e.target) || e.target.closest("a")) chooser.open = false;
-    });
-    document.addEventListener("keydown", e => {
-      if (chooser.open && e.key === "Escape") {
-        chooser.open = false;
-        chooser.querySelector("summary").focus();
-      }
-    });
-  }
-  const markPhase = initRoadmap();
+  initTargetChoosers(document.querySelectorAll(".target-chooser"), document.querySelector(".b5-site-header"));
+  const markPhase = createRoadmap(el("roadmap"));
   const legacy = el("legacy");
   function showArchive() {
     if (!legacy.open) return;
@@ -3100,7 +2775,10 @@ function initProject() {
 }
 
 refreshGithub();
-initLicenseChip();
+const license = createLicense({
+  chip: el("licenseChip"), card: el("licenseCard"), summary: el("headlines"),
+  header: document.querySelector(".b5-site-header"),
+});
 queueMicrotask(initProject);
 state.githubTimer = window.setInterval(refreshGithub, 90000);
 document.addEventListener("visibilitychange", () => {

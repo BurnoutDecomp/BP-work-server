@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" class="b5-ui">
+<html lang="en" class="b5-ui b5-dashboard">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- The dark scheme and the scrollbar colours, declared before any stylesheet loads. A hard
-         reload (Ctrl+F5) fetches app.css again, and in that gap the page had no scrollbar
+         reload (Ctrl+F5) fetches dashboard.css again, and in that gap the page had no scrollbar
          colours of its own: Chrome painted every scrollbar solid #e10600 (the theme-color),
-         thumb and track alike, and kept it after app.css arrived. app.css repeats these. -->
+         thumb and track alike, and kept it after dashboard.css arrived. dashboard.css repeats these. -->
     <meta name="color-scheme" content="dark" />
     <style>
       html {
@@ -29,7 +29,7 @@
       property="og:description"
       content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
-    <meta property="og:image" content="https://decomp.adriwin.fr/static/burnoutdecomp-social-v2.1.png" />
+    <meta property="og:image" content="https://decomp.adriwin.fr/static/b5-ui/assets/burnoutdecomp-social-v2.1.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1024" />
     <meta property="og:image:height" content="1024" />
@@ -42,57 +42,33 @@
       name="twitter:description"
       content="Follow BurnoutDecomp’s byte matching, engine reconstruction and roadmap to Paradise Recombined."
     />
-    <meta name="twitter:image" content="https://decomp.adriwin.fr/static/burnoutdecomp-social-v2.1.png" />
+    <meta name="twitter:image" content="https://decomp.adriwin.fr/static/b5-ui/assets/burnoutdecomp-social-v2.1.png" />
     <meta name="twitter:image:alt" content="BurnoutDecomp logo" />
 
     <!-- Embed accent color (Discord left bar). Served to link-preview bots only
          (routes/static.py): a browser that gets it may paint the page's scrollbars with it. -->
     <meta name="theme-color" content="#e10600" />
 
-    <!-- Type, components and artwork: the shared b5-decomp-webui build in static/b5-ui
-         (static/b5-ui/webui.json names its version). app.css lays out this dashboard. -->
-    <link rel="icon" type="image/png" href="/static/burnoutdecomp-mark-v2.1.png" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/static/burnoutdecomp-favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/burnoutdecomp-icon-v2.1.png" />
+    <!-- The dashboard preset is optional. Paradise Online loads only the core. -->
+    <link rel="icon" type="image/png" href="/static/b5-ui/assets/burnoutdecomp-mark-v2.1.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/static/b5-ui/assets/burnoutdecomp-favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/b5-ui/assets/burnoutdecomp-icon-v2.1.png" />
     <link rel="preload" href="/static/b5-ui/assets/anton-latin.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/static/b5-ui/b5-ui.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/b5-ui/download-designs.css?v=0.2.0-2" />
-    <link rel="stylesheet" href="/static/app.css?v=80" />
-    <!-- The same page laid out for a phone: phone.css replaces app.css's rules up to 680 px. -->
-    <link rel="stylesheet" href="/static/phone.css?v=10" media="(max-width: 680px)" />
-    <link rel="stylesheet" href="/static/project.css?v=18" />
-    <link rel="stylesheet" href="/static/controls.css?v=5" />
+    <link rel="stylesheet" href="/static/b5-ui/b5-ui.css" />
+    <link rel="stylesheet" href="/static/b5-ui/download-designs.css" />
+    <link rel="stylesheet" href="/static/b5-ui/dashboard.css" />
   </head>
   <body class="b5-page">
     <a class="b5-skip-link" href="#bytematch">Skip to byte matching</a>
-    <svg class="build-symbols" width="0" height="0" aria-hidden="true" focusable="false">
-      <symbol id="build-planned" viewBox="0 0 20 20">
-        <circle cx="10" cy="10" r="7.6"/>
-        <path d="M10 5.6V10l3 1.8"/>
-      </symbol>
-      <symbol id="build-active" viewBox="0 0 20 20">
-        <path d="M10 2.2a7.8 7.8 0 1 1-6.1 3" stroke-width="2.1"/>
-        <path fill="currentColor" stroke="none" d="M8 5.9 14 10l-6 4.1Z"/>
-      </symbol>
-      <symbol id="build-complete" viewBox="0 0 20 20">
-        <circle cx="10" cy="10" r="8" fill="currentColor" stroke="none"/>
-        <path d="m6 10 2.8 2.8 5.5-6" stroke="#101310" stroke-width="2.2"/>
-      </symbol>
-    </svg>
+    <!-- b5:status-symbols -->
     <div class="b5-scenery" aria-hidden="true"></div>
     <header class="b5-site-header b5-shell">
       <a class="b5-brand" href="/" aria-label="Decomp progress home">
-        <img class="b5-brand__mark" src="/static/burnoutdecomp-mark-v2.1.png" width="54" height="54" alt="" />
+        <img class="b5-brand__mark" src="/static/b5-ui/assets/burnoutdecomp-mark-v2.1.png" width="54" height="54" alt="" />
         <span>BURNOUTDECOMP<span class="b5-brand__subtitle">BURNOUT PARADISE</span></span>
       </a>
       <!-- The license chip appears after the headline progress has scrolled away. -->
-      <button class="b5-license-chip wp-license-chip" id="licenseChip" type="button" popovertarget="licenseCard" aria-expanded="false" data-b5-reveal data-rank="L">
-        <span class="license-face" aria-hidden="true"></span>
-        <span class="license-grade" id="licenseChipClass" aria-hidden="true">L</span>
-        <span class="b5-license-chip__rank" id="licenseChipRank">Learner's permit</span>
-        <span class="b5-license-chip__value" id="licenseChipValue">—</span><span class="b5-sr-only"> of catalogued code bytes matched</span>
-        <svg class="license-toggle" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      </button>
+      <!-- b5:license-chip -->
       <nav class="b5-site-nav" aria-label="Main navigation">
         <a href="#overview" aria-current="location"><span>01</span> Overview</a>
         <a href="#bytematch" aria-label="Byte matching"><span>02</span> <span class="wp-nav-long">Byte </span>matching</a>
@@ -103,23 +79,7 @@
     </header>
 
     <!-- The license always follows the target's matched code bytes. -->
-    <article class="wp-license-card" id="licenseCard" popover aria-labelledby="licenseRank" data-rank="L">
-      <div class="license-face">
-        <h2 class="license-rank" id="licenseRank">Learner's permit</h2>
-        <span class="license-holder" id="licenseHolder">Artist Breaker · Xbox 360</span>
-        <span class="license-number" id="licenseNumber" title="The b5-decomp commit measured for this build">No. —</span>
-      </div>
-      <div class="license-stats">
-          <div class="b5-meter" id="meterMatch" data-tone="success" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Code bytes matched"><span class="b5-meter__label">Code bytes matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-          <div class="b5-meter" id="meterFuncs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Functions matched"><span class="b5-meter__label">Functions matched</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-          <div class="b5-meter" id="meterBuild" data-tone="info" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Sources compiled"><span class="b5-meter__label">Sources compiled</span> <span class="b5-meter__value" data-b5-progress-label>—</span> <span class="b5-meter__bar"></span></div>
-      </div>
-      <div class="license-goal">
-        <div id="licenseUpgrade" hidden>Next license upgrade in <strong id="licenseGap"></strong></div>
-        <span id="licenseNext">Awaiting a published measurement.</span>
-        <span id="licenseRemaining"></span>
-      </div>
-    </article>
+    <!-- b5:license-card -->
 
     <main class="wp-main" data-b5-density="compact">
       <div class="b5-shell" id="overview">
@@ -417,48 +377,7 @@
           <button class="road-link" type="button" id="expandPhases" aria-controls="phases" hidden>Expand all</button>
         </div>
         <div class="road-layout">
-          <nav class="route-map" aria-label="Paradise City roadmap phases and checkpoints" aria-describedby="routeHelp">
-            <span class="b5-sr-only" id="routeHelp">Use the arrow keys to move between checkpoints and Enter to show a task.</span>
-            <div class="route-plan">
-              <svg class="route-course" viewBox="0 0 440 620" fill="none" stroke="#0c0d0f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <!-- Artist street junctions 119, 7, 191, 1, 127 and 24. Return to East Crawford at 107.
-                     The course and the roads in phase-route.svg use the same world projection. -->
-                <g class="route-streets">
-                  <g transform="translate(224 183) rotate(-7)"><text y="3.5">7TH ST</text></g>
-                  <g transform="translate(301 300) rotate(-21)"><text y="3.5">ANDERSEN ST</text></g>
-                  <g transform="translate(159 370) rotate(-6)"><text y="3.5">2ND ST</text></g>
-                </g>
-                <g id="routeTrack">
-                  <path id="leg-1" d="M109 104 129 96 140 85 164 74 167 75 188 72 206 73 209 71 228 78 272 74 277 75 288 83 299 87 325 85 332 86 334 88 336 90 344 143"/>
-                  <path id="leg-2" d="M344 143 345 145 385 161 392 160 395 161 400 204 400 212 390 224 388 234 390 243 388 246 320 253 314 255 313 246 307 235 267 239 256 234 241 231"/>
-                  <path id="leg-3" d="M241 231 219 229 206 230 192 234 184 238 152 242 141 248 132 257 126 269 117 305 118 309 128 310 149 317 195 325 225 327 235 329 276 331 282 330 339 324 378 317 386 318"/>
-                  <path id="leg-4" d="M386 318 390 328 394 332 399 343 402 378 402 385 397 397 391 401 339 407 280 406 279 410 281 426 280 431 203 440 193 443 189 446 163 459 162 461"/>
-                  <path id="leg-5" d="M162 461 164 471 162 483 144 498 136 517 128 525 91 541 89 539 85 512 77 492 59 488 49 483 48 480 51 477 68 426 72 408 72 392 74 380"/>
-                  <path id="leg-6" d="M74 380 71 360 67 356 62 354 58 331 54 328 47 314 44 294 45 289 48 286 53 276 55 252 51 235 49 201 43 181 42 142 38 112"/>
-                </g>
-                <path id="routeReturn" d="M38 112 109 104"/>
-                <use href="#routeReturn" stroke="#efd3a1" stroke-width="3" stroke-dasharray="3 7"/>
-                <use href="#routeTrack" class="route-edge"/>
-                <use href="#routeTrack" class="route-line"/>
-                <use href="#leg-1" class="route-highlight"/>
-                <g class="route-arrows" stroke="#fff6d8" stroke-width="3"></g>
-              </svg>
-              <!-- route stops -->
-              <a class="route-finish" href="#paradise-recombined" aria-label="Finish · Paradise Recombined" style="--x:8.636%;--y:18.065%">
-                <svg viewBox="0 0 36 38" aria-hidden="true">
-                  <path d="M6 35V5C15 -1 21 9 33 4V22C21 27 15 17 6 23" stroke="#0e0e0f" stroke-width="5"/>
-                  <path d="M6 35V5C15 -1 21 9 33 4V22C21 27 15 17 6 23" fill="#141416" stroke="#fff5df" stroke-width="2"/>
-                  <path fill="#fff5df" d="M6 5Q9 3 13 3.5v6Q9 9 6 11zm7 4.5 7 1.5v6l-7-1.5zm7-4.5 7 1v6l-7-1zm7 7 6-2v6l-6 2zM6 17l7-1.5v6L6 23zm14 0 7 1v6l-7-1z"/>
-                </svg>
-              </a>
-            </div>
-            <div class="route-hint" hidden aria-hidden="true"></div>
-            <svg class="compass" viewBox="0 0 44 44" aria-hidden="true">
-              <circle cx="22" cy="22" r="17" stroke="currentColor" fill="none"/>
-              <path d="M22 0v9m0 26v9M0 22h9m26 0h9" stroke="currentColor"/>
-              <path d="M22 5 29 22 22 39 15 22Z" fill="#ffcc58"/><path d="M22 39 15 22H29Z" fill="#fff4dd"/>
-            </svg>
-          </nav>
+          <!-- b5:circuit -->
           <div class="phases" id="phases"></div>
         </div>
         <aside class="beta" id="paradise-recombined" aria-labelledby="beta-title">
@@ -935,9 +854,9 @@
       <div id="detailBody" class="b5-dialog__body drawer-body"></div>
     </dialog>
 
-    <script src="/static/d3-hierarchy.min.js?v=3.1.2" defer></script>
-    <script src="/static/progress-map.js?v=6" defer></script>
-    <script src="/static/x360-tree.js?v=2" defer></script>
-    <script type="module" src="/static/app.js?v=81"></script>
+    <script src="/static/b5-ui/d3-hierarchy.min.js" defer></script>
+    <script src="/static/b5-ui/progress-map.js" defer></script>
+    <script src="/static/b5-ui/x360-tree.js" defer></script>
+    <script type="module" src="/static/app.js?v=82"></script>
   </body>
 </html>

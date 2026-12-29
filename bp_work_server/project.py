@@ -145,19 +145,7 @@ def build_options(selected: str, progress: dict[str, BuildProgress], *, history:
     return "".join(items)
 
 
-# Phase signs sit at the start of each leg of the 440 × 620 circuit.
-STOPS = ((109, 104), (344, 143), (241, 231), (386, 318), (162, 461), (74, 380))
 EMBLEMS = ("engine", "platforms", "pc", "expansion", "history", "finish")
-
-
-def route_stops() -> str:
-    pins = []
-    for number, (title, (x, y)) in enumerate(zip(PHASES, STOPS, strict=True), 1):
-        pins.append(
-            f'<a class="route-stop" href="#phase-{number}" style="--x:{x / 440:.3%};--y:{y / 620:.3%}" '
-            f'aria-label="Phase {number:02} · {escape(title)}" title="{escape(title)}">{number:02}</a>'
-        )
-    return "".join(pins)
 
 
 def roadmap(selected: str, progress: dict[str, BuildProgress]) -> str:
@@ -188,7 +176,7 @@ def roadmap(selected: str, progress: dict[str, BuildProgress]) -> str:
         phases.append(
             f'<details id="phase-{number}" class="phase{" active" if active else ""}"{opened}>'
             f'<summary><svg class="phase-emblem" aria-hidden="true">'
-            f'<use href="/static/motorsport.svg#{EMBLEMS[number - 1]}"></use></svg>'
+            f'<use href="/static/b5-ui/assets/motorsport.svg#{EMBLEMS[number - 1]}"></use></svg>'
             f'<span class="phase-caption"><small>Phase {number:02} <b>{status}</b></small>'
             f'{escape(title)}</span></summary>'
             f'<ul>{"".join(rows)}</ul></details>'

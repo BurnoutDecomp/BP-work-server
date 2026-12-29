@@ -38,12 +38,13 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from html.parser import HTMLParser
+from importlib.resources import files
 from typing import Any, Iterator
 
 from bp_work_server.bytematch import restore_artist_history
 from bp_work_server.github import REPO_REF
 from bp_work_server.history import pc_progress_points
-from bp_work_server.project import ACTIVE, BUILDS, PHASES, BuildProgress, build_options, roadmap, route_stops, target_store
+from bp_work_server.project import ACTIVE, BUILDS, PHASES, BuildProgress, build_options, roadmap, target_store
 from bp_work_server.services.dashboard import dashboard_state_for_page
 
 log = logging.getLogger(__name__)
@@ -527,6 +528,9 @@ def render_project(edits: Edits, key: str, summary: dict | None,
     edits.text("historyTarget", build.label)
     edits.text("matchingLabel", build.label)
     edits.text("licenseHolder", build.label)
+    for number, title in enumerate(PHASES, 1):
+        edits.attr(f"routeStop{number}", "title", title)
+        edits.attr(f"routeStop{number}", "aria-label", f"Phase {number:02} · {title}")
     for other, progress in targets.items():
         if other != key and progress.percent is not None:
             edits.text(f"step-{other}", f"{fixed(progress.percent, 2)}% matched")
@@ -870,7 +874,7 @@ def render_bytematch_areas(edits: Edits, areas: list[dict]) -> None:
     if len(areas) > 30:
         rows.append(f'<div class="muted-text">{fmt_int(len(areas) - 30)} smaller areas in the list below.</div>')
     edits.html("bytematchAreas", "".join(rows))
-    # a phone shows the first 8 (phone.css [data-fold]); app.js adds the button for the rest
+    # a phone shows the first 8 (dashboard.css [data-fold]); app.js adds the button for the rest
     edits.attr("bytematchAreas", "data-fold", "8")
 
 
@@ -1245,7 +1249,7 @@ def render_evidence_top(edits: Edits, items: list[dict]) -> None:
         rows.append(f'<li><span class="top-n">{fmt_int(count)}</span><span class="top-name">{esc(item.get("name"))}'
                     f'<span class="top-meta">{esc(where)}</span></span></li>')
     edits.html("evidenceTop", "".join(rows))
-    # a phone shows the first 5 (phone.css [data-fold]); app.js adds the button for the rest
+    # a phone shows the first 5 (dashboard.css [data-fold]); app.js adds the button for the rest
     edits.attr("evidenceTop", "data-fold", "5")
 
 
@@ -1632,14 +1636,24 @@ def repository(github: dict[str, Any] | None) -> dict[str, str]:
             "ref": repo.get("ref") or "x360"}
 
 
+@lru_cache(maxsize=4)
+def compose_template(source: str) -> str:
+    """Insert the pinned library's static markup before indexing the page for server rendering."""
+    if "<!-- b5:" not in source:
+        return source
+    path = files("bp_work_server").joinpath("static", "b5-ui", "dashboard-fragments.json")
+    fragments = json.loads(path.read_text(encoding="utf-8"))
+    return re.sub(r"<!-- b5:([a-z-]+) -->", lambda match: fragments[match[1]], source)
+
+
 def fill_page(source: str, data: dict[str, Any], now: datetime) -> str:
     """index.html with everything in `data` written in: the dashboard state ("state"), the
     GitHub overview ("github") and the page's reads (read_page). A read that is missing or
     None leaves its part of the page as index.html has it."""
+    source = compose_template(source)
     key = data.get("target", ACTIVE)
     source = source.replace("BurnoutDecomp — Burnout Paradise Decompilation", "BurnoutDecomp — " + esc(BUILDS[key].label))
     targets = {**data.get("targets", {}), key: BuildProgress.from_summary(data.get("bytematch"))}
-    source = source.replace("<!-- route stops -->", route_stops())
     source = source.replace('<div class="phases" id="phases">', '<div class="phases" id="phases">' + roadmap(key, targets))
     edits = Edits(source)
     state, summary, github = data.get("state"), data.get("bytematch"), data.get("github")
@@ -1786,4 +1800,4 @@ async def dashboard_page(app: Any, source: str, target: str = ACTIVE, archive: b
         return fill_page(source, data, datetime.now(timezone.utc))
     except Exception:
         log.exception("the dashboard page went out without its figures")
-        return source
+        return compose_template(source)

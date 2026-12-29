@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { buildTree, layoutTree, colorKey, MapController } = require("../bp_work_server/static/progress-map.js");
+const { buildTree, layoutTree, colorKey, MapController } = require("../bp_work_server/static/b5-ui/progress-map.js");
 
 const snapshot = { units: [
   { id: "GameSource/Open.cpp", status: "blocked", linked: true, source: "decfigs", goals: ["boot"],

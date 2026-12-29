@@ -92,7 +92,7 @@ def _no_token(monkeypatch):
 
 
 def template() -> str:
-    return static_dir().joinpath("index.html").read_text(encoding="utf-8")
+    return page_service.compose_template(static_dir().joinpath("index.html").read_text(encoding="utf-8"))
 
 
 def make_client(tmp_path) -> TestClient:
@@ -147,7 +147,7 @@ def test_the_page_is_sent_with_the_figures_in_it(tmp_path):
 def test_link_previews_use_the_burnoutdecomp_logo(tmp_path, path, bot):
     client = make_client(tmp_path)
     page = client.get(path, headers={"User-Agent": bot}).text
-    image = re.search(r'property="og:image" content="(https://decomp\.adriwin\.fr/static/burnoutdecomp-[^"]+)"', page)
+    image = re.search(r'property="og:image" content="(https://decomp\.adriwin\.fr/static/b5-ui/assets/burnoutdecomp-[^"]+)"', page)
     assert image and f'name="twitter:image" content="{image[1]}"' in page
     assert 'property="og:image:alt" content="BurnoutDecomp logo"' in page
     assert "seal-paradise-city.png" not in page
@@ -157,6 +157,19 @@ def test_link_previews_use_the_burnoutdecomp_logo(tmp_path, path, bot):
     for axis, offset in (("width", 16), ("height", 20)):
         size = int.from_bytes(response.content[offset:offset + 4], "big")
         assert f'property="og:image:{axis}" content="{size}"' in page
+
+
+def test_dashboard_consumes_the_pinned_ui_distribution(tmp_path):
+    client = make_client(tmp_path)
+    page = client.get("/").text
+    assert 'class="b5-ui b5-dashboard"' in page
+    assert "<!-- b5:" not in page
+    paths = set(re.findall(r'(?:src|href)="(/static/[^"?#]+)', page))
+    assert "/static/b5-ui/dashboard.css" in paths
+    assert "/static/b5-ui/assets/burnoutdecomp-favicon.svg" in paths
+    assert {path for path in paths if not path.startswith("/static/b5-ui/")} == {"/static/app.js"}
+    for path in paths | {"/static/b5-ui/dashboard.js", "/static/b5-ui/history-chart.js"}:
+        assert client.get(path).status_code == 200, path
 
 
 def test_text_from_the_database_is_escaped(tmp_path):
@@ -344,7 +357,7 @@ def test_the_x360_tree_is_the_script_s_own_markup(tmp_path):
         "// numbers as an English browser writes them, which is how the server writes them\n"
         "const toLocale = Number.prototype.toLocaleString;\n"
         "Number.prototype.toLocaleString = function (locale, options) { return toLocale.call(this, locale ?? 'en-US', options); };\n"
-        f"const tree = require({json.dumps(str(STATIC / 'x360-tree.js'))});\n"
+        f"const tree = require({json.dumps(str(STATIC / 'b5-ui' / 'x360-tree.js'))});\n"
         "const snapshot = JSON.parse(readFileSync(process.argv[2], 'utf8'));\n"
         "process.stdout.write(tree.firstRows(tree.buildFileTree(snapshot)));\n",
         encoding="utf-8",
@@ -604,17 +617,21 @@ def test_license_art_and_next_rank_follow_exact_byte_counts(matched, rank, gap, 
 
 
 def test_roadmap_has_one_checkpoint_target_per_milestone():
-    from bp_work_server.project import MILESTONES, STOPS
+    from bp_work_server.project import MILESTONES, PHASES
 
     page = fill_page(template(), {"bytematch": BYTEMATCH}, NOW)
     ids = template_ids(page)
     legs = re.findall(r'<path id="(?:leg-\d+|routeReturn)" d="M([^"]+)"', page)
-    assert len(legs) == len(STOPS) + 1
+    assert len(legs) == len(MILESTONES) + 1
     for leg, following in zip(legs, legs[1:] + legs[:1]):
         assert leg.split()[-2:] == following.split()[:2]
-    for phase, (steps, (x, y)) in enumerate(zip(MILESTONES, STOPS, strict=True), 1):
-        # The static phase signs and the SVG used to position the smaller pins must agree.
-        assert f'id="leg-{phase}" d="M{x} {y} ' in page
+    for phase, steps in enumerate(MILESTONES, 1):
+        stop = ids[f"routeStop{phase}"]
+        link = page[stop.start:stop.open_end]
+        x, y = map(int, legs[phase - 1].split()[:2])
+        assert f'--x:{x / 440:.3%};--y:{y / 620:.3%}' in link
+        assert f'href="#phase-{phase}"' in link
+        assert f'title="{page_service.esc(PHASES[phase - 1])}"' in link
         section = ids[f"phase-{phase}"]
         rows = page[section.open_end:section.close_start]
         assert re.findall(r'<li id="(checkpoint-\d+-\d+)"', rows) == [

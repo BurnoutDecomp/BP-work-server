@@ -75,12 +75,12 @@ def test_shared_ui_library_is_revalidated_and_other_static_files_are_not(tmp_pat
 
     module = client.get("/static/b5-ui/pager.js")
     asset = client.get("/static/b5-ui/assets/seal-paradise-city.png")
-    app_css = client.get("/static/app.css?v=1")
+    app_js = client.get("/static/app.js?v=1")
     again = client.get("/static/b5-ui/pager.js", headers={"If-None-Match": module.headers["etag"]})
 
     assert module.status_code == 200 and module.headers["cache-control"] == "no-cache"
     assert asset.status_code == 200 and asset.headers["cache-control"] == "no-cache"
-    assert app_css.status_code == 200 and "cache-control" not in app_css.headers
+    assert app_js.status_code == 200 and "cache-control" not in app_js.headers
     assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
     assert client.get("/static/b5-ui/missing.js").status_code == 404
     # The submodule checkout's .git link exists on disk but is not served.
